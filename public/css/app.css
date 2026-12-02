@@ -222,3 +222,11 @@ th, td { border: 1px solid var(--line); padding: .45rem .6rem; text-align: left;
   .calendar th, .calendar td { padding: .2rem; } .calendar td { min-width: 0; height: 64px; font-size: .68rem; }
   .ppe-item { width: 80px; }
 }
+
+/* UN number lookup and emergency response guides */
+.erg h3 { font-size: 1.05rem; margin: 1rem 0 .3rem; color: var(--navy); }
+.erg h4 { font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; margin: .8rem 0 .2rem; color: var(--muted); }
+.erg ul { padding-left: 1.3rem; margin: .2rem 0; } .erg li { margin: .2rem 0; }
+.erg .erg-sub { font-weight: 700; margin: .5rem 0 .1rem; }
+.erg .erg-indent { list-style: circle; margin-left: 1.2rem; }
+.un-result > ul { padding-left: 1.2rem; }

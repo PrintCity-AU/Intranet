@@ -114,5 +114,15 @@ const xs = await fetch(`${BASE}/api/r/notices`, { method: 'POST', headers: { 'X-
 ok(xs.status === 403, 'cross-site posts are blocked');
 ok((await call(STAFF, 'GET', 'audit')).status === 403 && (await call(ADMIN, 'GET', 'audit')).data.length > 0, 'activity log is admin only');
 
+// Chemical register and UN number lookup data
+const chem = await call(MGR, 'POST', 'r/chemicals', { name: `Press wash ${run}`, un_number: '1263', shipping_name: 'Paint related material (flammable)', dg_class: '3', packing_group: 'III', erg_guide: '128', hazardous: 1 });
+ok(chem.status === 201 && chem.data.un_number === '1263' && chem.data.erg_guide === '128' && chem.data.packing_group === 'III', 'chemical saves UN number, class, packing group and guide');
+ok((await call(STAFF, 'POST', 'r/chemicals', { name: 'Nope' })).status === 403, 'staff cannot add chemicals');
+const un = await (await fetch(`${BASE}/data/un-numbers.json`)).json();
+ok(un.un['1263'].names.some((n) => n.g === '128') && un.guides['128'].title.includes('Flammable Liquids'), 'UN 1263 (paint) points to guide 128, flammable liquids');
+ok(un.un['1017'].tih && un.un['1017'].names[0].n === 'Chlorine', 'UN 1017 chlorine is flagged toxic by inhalation');
+ok(Object.values(un.un).every((e) => e.names.every((n) => un.guides[n.g])), 'every UN number points to a guide that exists');
+ok(!/\b911\b|Poison Control Center|inside back cover/.test(JSON.stringify(un.guides)), 'guides use Australian emergency numbers');
+
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);
