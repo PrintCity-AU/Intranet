@@ -10,7 +10,8 @@ import * as people from './views/people.js';
 const NAV = [
   ['Home', [['home', 'Dashboard'], ['notices', 'Noticeboard']]],
   ['Safety', [['machines', 'Machinery'], ['training', 'Training'], ['hazards', 'Hazards and near misses'], ['incidents', 'Incidents'],
-    ['actions', 'Corrective actions'], ['prestarts', 'Pre-start checks'], ['testtag', 'Test and tag'], ['chemicals', 'Chemicals and SDS'],
+    ['concerns', 'Confidential concerns'], ['actions', 'Corrective actions'], ['risks', 'Risk assessments'], ['prestarts', 'Pre-start checks'],
+    ['service', 'Machine service log', 'mgr'], ['testtag', 'Test and tag'], ['chemicals', 'Chemicals and SDS'], ['noise', 'Noise and hearing'],
     ['emergency', 'Emergency'], ['toolbox', 'Toolbox talks'], ['policies', 'Policies'], ['licences', 'Licences and tickets']]],
   ['Team', [['directory', 'Staff directory'], ['org', 'Org chart'], ['leave', 'Leave calendar'], ['uniforms', 'Uniforms'], ['handbook', 'Handbook']]],
   ['Admin', [['users', 'Manage people', 'admin']]],
@@ -24,7 +25,8 @@ function routes() {
     ['training', trainingHome], ['training/:id', trainingModule], ['emergency', safety.emergency],
     ['directory', people.directory], ['org', people.orgChart], ['uniforms', people.uniforms], ['users', people.users], ['profile', people.profile], ['audit', people.auditLog]];
   const registers = { 'training-modules': trainingModules, hazards: safety.hazards, incidents: safety.incidents, actions: safety.actions, licences: safety.licences, testtag: safety.testtag,
-    chemicals: safety.chemicals, toolbox: safety.toolbox, policies: safety.policies, handbook: safety.handbook, notices: safety.notices, leave: people.leave, 'uniform-items': people.uniformItems };
+    chemicals: safety.chemicals, toolbox: safety.toolbox, risks: safety.riskAssessments, service: safety.serviceLog, drills: safety.drills,
+    noise: safety.noise, hearing: safety.hearing, concerns: safety.concerns, policies: safety.policies, handbook: safety.handbook, notices: safety.notices, leave: people.leave, 'uniform-items': people.uniformItems };
   for (const [path, fn] of Object.entries(registers)) list.push([path, reg(fn)], [`${path}/:id`, reg(fn)]);
   return list;
 }
@@ -50,7 +52,7 @@ async function start() {
   setRoutes(routes());
   document.addEventListener('routed', (e) => {
     document.body.classList.remove('nav-open');
-    const alias = { qr: 'machines', 'training-modules': 'training', 'uniform-items': 'uniforms', audit: 'users', profile: '' };
+    const alias = { qr: 'machines', 'training-modules': 'training', 'uniform-items': 'uniforms', audit: 'users', profile: '', drills: 'emergency', hearing: 'noise' };
     const cur = alias[e.detail] ?? e.detail;
     $$('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.route === cur));
   });
