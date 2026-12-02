@@ -123,7 +123,13 @@ a.item:hover, button.item:hover { border-color: var(--line-strong); background: 
 
 /* Machines */
 .machine { overflow: hidden; text-decoration: none; color: var(--text); display: block; }
-.machine img, .uniform img, .noimg { width: 100%; height: 130px; object-fit: cover; display: flex; align-items: center; justify-content: center; font-size: .85rem; color: var(--muted); background: var(--mid-bg); }
+.machine img, .noimg { width: 100%; height: 130px; object-fit: cover; display: flex; align-items: center; justify-content: center; font-size: .85rem; color: var(--muted); background: var(--mid-bg); }
+/* Uniform photos: show the whole garment at any aspect ratio. Letterbox on white instead of cropping. */
+.uniform { overflow: hidden; display: flex; flex-direction: column; }
+.uniform img, .uniform .noimg { display: block; width: 100%; height: auto; aspect-ratio: 1 / 1; max-height: 240px; object-fit: contain; object-position: center; padding: .5rem; background: #fff; border-bottom: 1px solid var(--line); }
+.uniform .noimg { display: flex; padding: 0; background: var(--mid-bg); }
+.uniform .pad { flex: 1; }
+.uniform .row > * { min-width: 0; } .uniform [data-qty] { flex: 0 1 5.5rem; }
 .machine-head { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
 .machine-head img { width: 160px; height: 120px; object-fit: cover; border-radius: var(--radius); }
 .section { margin: .6rem 0; }
