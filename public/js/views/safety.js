@@ -92,10 +92,11 @@ export async function emergency(el) {
     <a class="emergency-call" href="tel:000">Call 000 for police, fire or ambulance</a>
     ${Object.entries(groups).map(([role, list]) => `<h2>${esc(role)}${list.length > 1 && !/service/i.test(role) ? 's' : ''}</h2><div class="list">${list.map((c) => `<div class="item"><div><strong>${esc(c.name)}</strong>${c.notes ? `<div class="muted">${esc(c.notes)}</div>` : ''}</div>
       <div class="right">${c.phone ? `<a class="button" href="tel:${esc(c.phone.replace(/\s/g, ''))}">Call ${esc(c.phone)}</a>` : ''}${isManager() ? `<button class="small" data-editc="${c.id}">Edit</button>` : ''}</div></div>`).join('')}</div>`).join('')}
-    ${page ? `<div class="card pad">${md(page.content)}${fileLinks(page.files)}</div>` : ''}
+    ${page ? `<div class="card pad">${md(page.content)}${fileLinks(page.files)}<p><button class="small" data-planpdf>Download the plan as a PDF</button></p></div>` : ''}
     <h2>Emergency drills</h2>
     <p>${lastDrill ? `Last drill: ${fmtDate(lastDrill.held_on)} (${esc(lastDrill.kind.toLowerCase())}). ${daysUntil(lastDrill.held_on) < -365 ? badge('Over a year ago', 'bad') : ''}` : `${badge('No drill recorded', 'bad')} Run an evacuation drill at least once a year.`}
     <a href="#/drills">${isManager() ? 'Record or view drills' : 'View drills'}</a></p>`;
+  $('[data-planpdf]', el)?.addEventListener('click', (e) => import('../pdf.js').then((p) => p.downloadRecord(e.target, 'pages', page)));
   $('[data-add]', el)?.addEventListener('click', () => editRecord('contacts', {}, { onSaved: () => rerender() }));
   $('[data-editpage]', el)?.addEventListener('click', () => editRecord('pages', page || {}, { title: 'Emergency plan', preset: page ? {} : { slug: 'emergency', title: 'Emergency plan', category: 'Emergency' }, onSaved: () => rerender() }));
   $$('[data-editc]', el).forEach((b) => b.addEventListener('click', () => {

@@ -1,8 +1,10 @@
 import { $, $$, api, esc, state, isManager, md, modal, toast, run, statusBadge, badge, fmtDate, fmtDateTime, userName, machineName, downloadCsv, STATUS_CLS } from '../ui.js';
 import { register } from './register.js';
+import { DECLARATION } from '../schema.js';
+
+const pdf = () => import('../pdf.js');
 import { rerender } from '../router.js';
 
-const DECLARATION = 'I have read and understood this training and the procedures for this equipment. I will follow the safe working procedure, wear the required PPE, and I will not operate this equipment on my own until a supervisor has watched me and signed me off as competent.';
 
 // Best record for a person on a module: a current sign-off wins, otherwise the most recent.
 const best = (records, userId, moduleId) => records.find((r) => r.user_id === userId && r.module_id === moduleId && r.state === 'Competent')
@@ -33,7 +35,7 @@ export async function trainingHome(el, params) {
         return `<td class="${STATUS_CLS[s] || 'mid'}" ${r ? `data-rec="${r.id}"` : ''} title="${esc(s)}">${{ Competent: '✓', 'Awaiting sign-off': '…', 'Not started': '', Expired: '!', 'Retraining required': '!', Revoked: '✕', 'Not yet competent': '✕' }[s]}</td>`; }).join('')}</tr>`).join('')}
       </tbody></table></div>
       <p class="legend">${['Competent', 'Awaiting sign-off', 'Expired', 'Not started'].map((s) => statusBadge(s)).join(' ')}</p>
-      <button data-export>Export training records</button>`;
+      <div class="row"><button data-pdfall>Download PDF</button><button data-export>Export CSV</button></div>`;
   };
 
   const draw = () => {
@@ -53,6 +55,7 @@ export async function trainingHome(el, params) {
     if (s) signOff(records.find((r) => r.id === Number(s.dataset.sign)), modules, () => rerender({ tab: 'sign' }));
     const c = e.target.closest('[data-rec]');
     if (c) recordDetail(records.find((r) => r.id === Number(c.dataset.rec)), modules, records, () => rerender({ tab: 'matrix' }));
+    if (e.target.closest('[data-pdfall]')) run(e.target.closest('[data-pdfall]'), async () => (await pdf()).exportDialog('training_records', records, 'all people and modules'));
     if (e.target.closest('[data-export]')) {
       downloadCsv('training-records.csv', [['Person', 'Module', 'Machine', 'Module version', 'Quiz score %', 'Quiz passed', 'Declaration made', 'Status', 'Signed off by', 'Signed off at', 'Practical checks observed', 'Sign-off notes', 'Refresher due', 'Revoked', 'Revoke reason'],
         ...records.map((r) => { const m = modules.find((x) => x.id === r.module_id) || {};
@@ -80,8 +83,9 @@ function recordDetail(r, modules, records, done) {
   const history = records.filter((x) => x.user_id === r.user_id && x.module_id === r.module_id && x.id !== r.id);
   const d = modal('Training record', `${recordHtml(r, mod)}
     ${history.length ? `<h3>Earlier records</h3>${history.map((h) => `<div class="item"><div>${fmtDate(h.quiz_passed_at)} · version ${h.module_version || 1}</div><div class="right">${statusBadge(h.state)}</div></div>`).join('')}` : ''}
-    <div class="form-actions">${r.state === 'Awaiting sign-off' ? '<button class="primary" data-go>Sign off</button>' : ''}${r.status === 'Competent' ? '<button class="danger" data-revoke>Revoke sign-off</button>' : ''}</div>`, { wide: true });
+    <div class="form-actions">${r.state === 'Awaiting sign-off' ? '<button class="primary" data-go>Sign off</button>' : ''}<button data-pdf>Download PDF</button>${r.status === 'Competent' ? '<button class="danger" data-revoke>Revoke sign-off</button>' : ''}</div>`, { wide: true });
   $('[data-go]', d)?.addEventListener('click', () => { d.close(); signOff(r, modules, done); });
+  $('[data-pdf]', d).addEventListener('click', (e) => pdf().then((p) => p.downloadTraining(e.target, r)));
   $('[data-revoke]', d)?.addEventListener('click', (e) => {
     const reason = prompt('Why is this sign-off being revoked? (for example: unsafe operation observed, long absence)');
     if (!reason) return;
@@ -127,6 +131,7 @@ export async function trainingModule(el, { id }) {
     <ol class="steps">${steps.map(([s, ok]) => `<li class="${ok ? 'done' : ''}">${esc(s)}</li>`).join('')}</ol>
     ${stateNow === 'Awaiting sign-off' ? '<div class="alert warn"><strong>Quiz passed.</strong> Ask your supervisor to watch you operate the machine and sign you off. You are not authorised until they do.</div>' : ''}
     ${stateNow === 'Competent' ? `<div class="alert ok">Signed off by ${esc(userName(rec.signed_off_by))} on ${fmtDate(rec.signed_off_at)}.${rec.expires_at ? ' Refresher due ' + fmtDate(rec.expires_at) + '.' : ''}</div>` : ''}
+    ${rec ? '<p><button class="small" data-pdf>Download my training record (PDF)</button></p>' : ''}
     ${stateNow === 'Not yet competent' ? `<div class="alert bad"><strong>Not yet competent.</strong> ${esc(rec.signoff_notes || '')} Go through the training again, redo the quiz, and arrange another practical assessment.</div>` : ''}
     ${['Expired', 'Retraining required', 'Revoked'].includes(stateNow) ? '<div class="alert bad">Your sign-off is no longer current. Redo this module and get signed off again before operating the machine.</div>' : ''}
     <div class="card pad">${md(mod.content) || '<p class="muted">No training content has been written yet.</p>'}
@@ -136,6 +141,7 @@ export async function trainingModule(el, { id }) {
       <label class="check declare"><input type="checkbox" name="declared"> ${esc(DECLARATION)}</label>
       <div class="form-actions"><button class="primary" type="submit">Submit</button></div></form>` : ''}`;
 
+  $('[data-pdf]', el)?.addEventListener('click', (e) => pdf().then((p) => p.downloadTraining(e.target, rec)));
   $('[data-quiz]', el)?.addEventListener('submit', (e) => {
     e.preventDefault();
     const form = e.target;

@@ -169,8 +169,17 @@ export async function custom(parts, request, env, user, url) {
 
   // ---- Pre-start checks ---------------------------------------------------
   if (a === 'prestarts' && m === 'GET') {
+    // from and to (YYYY-MM-DD) are for PDF exports. Times are stored in UTC, so a day either side is fetched
+    // and the browser trims to Adelaide days.
     const mid = url.searchParams.get('machine_id');
-    return json((await all(db, `SELECT * FROM prestart_checks ${mid ? 'WHERE machine_id=?' : ''} ORDER BY id DESC LIMIT 300`, ...(mid ? [Number(mid)] : [])))
+    const from = url.searchParams.get('from'), to = url.searchParams.get('to');
+    const where = [], args = [];
+    if (mid) { where.push('machine_id=?'); args.push(Number(mid)); }
+    need([from, to].every((x) => !x || /^\d{4}-\d{2}-\d{2}$/.test(x)), 400, 'Dates must be YYYY-MM-DD.');
+    if (from) { where.push('created_at >= ?'); args.push(new Date(Date.parse(from + 'T00:00:00Z') - 86400000).toISOString()); }
+    if (to) { where.push('created_at < ?'); args.push(new Date(Date.parse(to + 'T00:00:00Z') + 2 * 86400000).toISOString()); }
+    const limit = from || to ? 5000 : 300;
+    return json((await all(db, `SELECT * FROM prestart_checks ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY id DESC LIMIT ${limit}`, ...args))
       .map((r) => ({ ...r, results: parse(r.results, []) })));
   }
   if (a === 'prestarts' && m === 'POST') {
@@ -290,6 +299,28 @@ export async function custom(parts, request, env, user, url) {
     await audit(db, user, 'export', 'backup', null, `${tables.length} tables`);
     return new Response(JSON.stringify(out), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store',
       'Content-Disposition': `attachment; filename="printcity-intranet-backup-${today()}.json"` } });
+  }
+
+  // ---- Record history and PDF exports ------------------------------------
+  // Who created and changed one record, with names joined here so people who have left still show by name.
+  // history/<entity>/<id>, or history/<entity>?ids=1,2,3 (up to 90) for a register export.
+  if (a === 'history' && b && m === 'GET') {
+    need(isManager(user));
+    const ids = (c ? [c] : String(url.searchParams.get('ids') || '').split(',')).map(Number).filter(Number.isInteger).slice(0, 90);
+    if (!ids.length) return json([]);
+    return json(await all(db, `SELECT a.entity, a.entity_id, a.action, a.detail, a.at, a.user_id, u.name AS user_name, u.email AS user_email FROM audit_log a
+      LEFT JOIN users u ON u.id = a.user_id WHERE a.entity = ? AND a.entity_id IN (${ids.map(() => '?').join(',')}) ORDER BY a.id`, String(b), ...ids));
+  }
+  // The PDF is built in the browser, so the browser reports each export here. The activity log then shows
+  // who produced which records, for example for a SafeWork SA request.
+  if (a === 'exports' && m === 'POST') {
+    const d = await body();
+    const ids = (Array.isArray(d.ids) ? d.ids : []).map(Number).filter(Number.isInteger).slice(0, 2000);
+    const entity = String(d.entity || '').replace(/[^\w-]/g, '').slice(0, 40);
+    need(entity, 400, 'Bad request');
+    await audit(db, user, 'pdf-export', entity, ids.length === 1 ? ids[0] : null,
+      `${String(d.label || '').slice(0, 200)}${ids.length > 1 ? ` (${ids.length} records: ${ids.join(', ')})` : ''}`);
+    return json({ ok: true, at: nowIso() }, 201);
   }
 
   // ---- Audit log ----------------------------------------------------------

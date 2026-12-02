@@ -16,6 +16,9 @@ export const PPE = {
 };
 
 export const ROLES = ['staff', 'manager', 'admin'];
+
+// What a person agrees to when they finish a training module. Shown on screen and printed on training record PDFs.
+export const DECLARATION = 'I have read and understood this training and the procedures for this equipment. I will follow the safe working procedure, wear the required PPE, and I will not operate this equipment on my own until a supervisor has watched me and signed me off as competent.';
 export const rank = (role) => ROLES.indexOf(role || 'staff');
 
 export const RISK_LIKELIHOOD = ['1 - Rare', '2 - Unlikely', '3 - Possible', '4 - Likely', '5 - Almost certain'];

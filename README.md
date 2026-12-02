@@ -22,6 +22,7 @@ Staff can install it on a phone from the browser ("Add to Home Screen").
 | Noise and hearing | Noise measurements against the exposure standard, and a private hearing test register (2-yearly reminders). |
 | Confidential concerns | Bullying, harassment, workload and other psychosocial concerns. Only managers and the reporter can see them. |
 | Backup | Admins can download the whole database as JSON from Manage people. Notifiable incidents cannot be deleted. |
+| PDF records | Every safety record (hazards, incidents, toolbox talks, training sign-offs, pre-starts, inspections, risk assessments and the rest) has a **Download PDF** button, for SafeWork SA, insurers or auditors. Managers can also download a whole register for a date range. Each PDF has the record ID, who entered and changed it, photos, attached PDFs, and page numbers. Every download is written to the activity log. |
 | Toolbox talks | Minutes and attendance, with each person confirming they attended. |
 | Policies | Policy library with "read and acknowledged" records per version. |
 | Team | Staff directory, org chart, leave calendar and requests, uniform ordering with manager approval, noticeboard, handbook pages. |
@@ -97,7 +98,7 @@ Pages project, **Custom domains**, **Set up a domain**, for example `intranet.yo
 - **Branding**: colours follow the Print City Style Guide and live at the top of `public/css/app.css`. Logos are in `public/brand/` (light logo on dark backgrounds, dark logo on light). The red, amber and green safety colours are deliberately separate from the brand colours, so do not swap them for brand blues.
 - **Font**: the brand font, Degular, is a paid font, so the site uses Figtree (free, similar shape) from `public/fonts/`. If you have a Degular web licence, the comment at the top of `app.css` says how to switch.
 - **Adding a field to a register**: add it to `public/js/schema.js`. The database column is added automatically on the next request.
-- **Backups**: D1 keeps 30 days of point-in-time recovery (Time Travel). For your own copy, managers can use the **Export** button on each register.
+- **Backups**: D1 keeps 30 days of point-in-time recovery (Time Travel). For your own copy, managers can use the **Export CSV** or **Download PDF** buttons on each register.
 - The procedure, training and quiz content has to come from you: the manufacturer's manual, your risk assessments and how the job is done on your floor. The app holds and enforces it; it does not write it.
 
 ## UN number lookup (chemical register)
