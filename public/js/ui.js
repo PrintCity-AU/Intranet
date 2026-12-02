@@ -166,14 +166,27 @@ export function formHtml(fields, v = {}, { submit = 'Save' } = {}) {
       case 'quiz': input = quizEditor(f.k, val); break;
       default: input = `<input type="text" ${name} value="${esc(val)}" ${req}>`;
     }
+    if (f.lookup) return `<div class="field"><label for="fld-${f.k}">${esc(f.label)}</label><div class="row">${input.replace('<input ', `<input id="fld-${f.k}" `)}<button type="button" data-lookup="${f.lookup}" data-field="${f.k}">Look up</button></div></div>`;
     return `<label class="field"><span>${esc(f.label)}${f.req ? ' <em>*</em>' : ''}</span>${input}</label>`;
   }).join('');
   return `<form class="form" novalidate>${rows}<div class="form-actions"><button type="submit" class="primary">${esc(submit)}</button><button type="button" data-close>Cancel</button></div></form>`;
 }
 const fileChip = (f) => `<span class="chip" data-file='${esc(JSON.stringify(f))}'>${esc(f.name)} <button type="button" class="icon" data-rmfile aria-label="Remove">✕</button></span>`;
 
-// Wires up uploads and the quiz editor inside a form.
+// "Look up" buttons on fields: LOOKUPS[name](form, input) fills in other fields of the form.
+export const LOOKUPS = {};
+
+// Wires up uploads, lookups and the quiz editor inside a form.
 export function bindForm(form) {
+  form.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-lookup]');
+    if (b && LOOKUPS[b.dataset.lookup]) run(b, () => LOOKUPS[b.dataset.lookup](form, form.elements[b.dataset.field]));
+  });
+  form.addEventListener('keydown', (e) => {
+    // Enter in a lookup field runs the lookup instead of saving the form.
+    const b = e.key === 'Enter' && e.target.closest('.row')?.querySelector('[data-lookup]');
+    if (b) { e.preventDefault(); b.click(); }
+  });
   form.addEventListener('change', async (e) => {
     const up = e.target.closest('[data-upload]');
     if (!up || e.target.type !== 'file') return;

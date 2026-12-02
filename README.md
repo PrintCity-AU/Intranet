@@ -15,7 +15,7 @@ Staff can install it on a phone from the browser ("Add to Home Screen").
 | Pre-start checks | A checklist per machine. A failed item raises a hazard automatically. |
 | Test and tag | Electrical items, RCDs, extinguishers and first aid kits with test history and next-due dates. |
 | Licences and tickets | Forklift, first aid, warden and other tickets with expiry reminders. |
-| Chemicals and SDS | Chemical register with safety data sheets, flagged when an SDS reaches 5 years old. |
+| Chemicals and SDS | Chemical register with safety data sheets, flagged when an SDS reaches 5 years old. Look up a UN number to see the emergency response guide and fill in the dangerous goods details. |
 | Emergency | One-tap call buttons, first aiders and wardens, an emergency plan template, and a drill log. |
 | Risk assessments | Risks that are not tied to one machine (manual handling, chemicals, noise, psychosocial), with before and after ratings and review dates. |
 | Machine service log | Dated services, repairs, inspections and guard checks per machine, with the next due date on the dashboard. |
@@ -99,6 +99,16 @@ Pages project, **Custom domains**, **Set up a domain**, for example `intranet.yo
 - **Adding a field to a register**: add it to `public/js/schema.js`. The database column is added automatically on the next request.
 - **Backups**: D1 keeps 30 days of point-in-time recovery (Time Travel). For your own copy, managers can use the **Export** button on each register.
 - The procedure, training and quiz content has to come from you: the manufacturer's manual, your risk assessments and how the job is done on your floor. The app holds and enforces it; it does not write it.
+
+## UN number lookup (chemical register)
+
+**Look up a UN number** on the chemical register shows the material names, a toxic-by-inhalation or reacts-with-water warning where it applies, and the emergency response guide for that UN number. Managers can add a product straight from the result, or press **Look up** next to the UN number field when adding a chemical.
+
+- The data is in `public/data/un-numbers.json`. It comes from the **Emergency Response Guidebook 2024 (ERG2024)**, adapted for Australia: 000 and the Poisons Information Centre (13 11 26) replace North American phone numbers, units are metric, and Canada-only notes are removed.
+- ERG2024 says it "may be reproduced without further permission". Its one condition is that the participating governments' names and seals are not shown on a copy that is not complete and unmodified, so the app does not name them.
+- The Australian/NZ edition (ANZ-ERG2021) is **not** used. It may only be copied whole and unchanged.
+- The lookup does **not** fill in the class or packing group. Take those from section 14 of the product's SDS, which is the authority for the product.
+- To rebuild after a new ERG edition (about every 4 years), download the PDF and run `node scripts/build-un-data.mjs path/to/ERG.pdf`. The script needs `pdftotext` and checks its page numbers against the 2024 PDF.
 
 ## For developers
 

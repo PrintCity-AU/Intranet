@@ -39,7 +39,8 @@ export const TESTTAG_ENV = {
 
 // Field types: text, textarea, markdown, date, datetime, number, select, bool,
 // user, machine, list, ppe, file, files, quiz.
-// Flags: req (required), mgr (only managers can set), hide (not shown in forms), list (show in list rows)
+// Flags: req (required), mgr (only managers can set), hide (not shown in forms), list (show in list rows),
+// lookup (adds a "Look up" button that fills other fields; handlers are registered in ui.js LOOKUPS)
 const f = (k, label, type = 'text', extra = {}) => ({ k, label, type, ...extra });
 
 export const RESOURCES = {
@@ -193,13 +194,18 @@ export const RESOURCES = {
     label: 'Chemical', plural: 'Chemical register and SDS', create: 'manager', update: 'manager', del: 'admin', order: 'name',
     fields: [
       f('name', 'Product name', 'text', { req: true }),
+      f('un_number', 'UN number (from the SDS, section 14)', 'text', { lookup: 'un' }),
       f('manufacturer', 'Manufacturer / supplier'),
       f('used_for', 'Used for'),
       f('location', 'Where it is stored'),
       f('quantity', 'Typical quantity held'),
       f('hazardous', 'Hazardous chemical', 'bool'),
       f('hazard_class', 'Hazard classes / GHS pictograms'),
-      f('dg_class', 'Dangerous goods class'),
+      f('shipping_name', 'Dangerous goods name (from the UN number lookup or SDS section 14)'),
+      f('dg_class', 'Dangerous goods class (SDS section 14)'),
+      f('subsidiary_risk', 'Subsidiary risk (SDS section 14)'),
+      f('packing_group', 'Packing group (SDS section 14)', 'select', { options: ['I', 'II', 'III'] }),
+      f('erg_guide', 'Emergency response guide number (filled in by the lookup)'),
       f('ppe', 'PPE required', 'ppe'),
       f('first_aid', 'First aid', 'textarea'),
       f('storage', 'Storage and handling', 'textarea'),

@@ -4,6 +4,7 @@ import { $, $$, api, esc, state, isManager, md, modal, toast, run, statusBadge, 
   daysUntil, editRecord, fileLinks, downloadCsv } from '../ui.js';
 import { register, linkedActions } from './register.js';
 import { rerender } from '../router.js';
+import { unLookup, guidesFor, openUnLookup, UN_DISCLAIMER, UN_TIH_ALERT, UN_WATER_ALERT } from '../un.js';
 
 export const hazards = (el, params) => register(el, 'hazards', {
   title: 'Hazards and near misses', newLabel: 'Report a hazard or near miss',
@@ -61,12 +62,25 @@ export const testtag = (el, params) => register(el, 'testtag_items', {
   },
 }, params);
 
-export const chemicals = (el, params) => register(el, 'chemicals', {
-  intro: 'Every chemical on site with its safety data sheet (SDS). Read the SDS before you use a product for the first time. An SDS has to be replaced once it is 5 years old.',
-  row: (r) => { const age = r.sds_date ? -daysUntil(r.sds_date) / 365 : null;
-    return { title: r.name, sub: esc([r.used_for, r.location].filter(Boolean).join(' · ')), right: `${r.hazardous ? badge('Hazardous', 'warn') : ''} ${!r.sds ? badge('No SDS', 'bad') : age !== null && age >= 5 ? badge('SDS out of date', 'bad') : ''}` }; },
-  before: (r) => (r.sds ? `<p><a class="button primary" href="/api/files/${r.sds.id}" target="_blank">Open safety data sheet</a></p>` : '<div class="alert bad">No safety data sheet has been uploaded for this product.</div>'),
-}, params);
+export async function chemicals(el, params) {
+  const add = (preset) => editRecord('chemicals', {}, { title: 'Add chemical', preset, onSaved: () => view.load() });
+  const view = await register(el, 'chemicals', {
+    intro: 'Every chemical on site with its safety data sheet (SDS). Read the SDS before you use a product for the first time. An SDS has to be replaced once it is 5 years old. Use <strong>Look up a UN number</strong> to see the emergency response for a dangerous good.',
+    row: (r) => { const age = r.sds_date ? -daysUntil(r.sds_date) / 365 : null;
+      return { title: r.name, sub: esc([r.un_number ? `UN ${r.un_number}` : '', r.dg_class ? `Class ${r.dg_class}` : '', r.used_for, r.location].filter(Boolean).join(' · ')),
+        right: `${r.hazardous ? badge('Hazardous', 'warn') : ''} ${!r.sds ? badge('No SDS', 'bad') : age !== null && age >= 5 ? badge('SDS out of date', 'bad') : ''}` }; },
+    before: (r) => (r.sds ? `<p><a class="button primary" href="/api/files/${r.sds.id}" target="_blank">Open safety data sheet</a></p>` : '<div class="alert bad">No safety data sheet has been uploaded for this product.</div>'),
+    extra: async (box, rec) => {
+      if (!rec.un_number) return;
+      const r = await unLookup(rec.un_number).catch((e) => ({ error: e.message }));
+      if (r.error) { box.innerHTML = `<p class="muted">${esc(r.error)}</p>`; return; }
+      box.innerHTML = `${r.entry.tih ? UN_TIH_ALERT : ''}${r.entry.water ? UN_WATER_ALERT : ''}${guidesFor(r, rec.erg_guide)}<p class="hint">${esc(UN_DISCLAIMER)}</p>`;
+    },
+  }, params);
+  $('.page-head .row', el).insertAdjacentHTML('afterbegin', '<button data-unlookup>Look up a UN number</button>');
+  $('[data-unlookup]', el).addEventListener('click', () => openUnLookup({ onAdd: add }));
+  return view;
+}
 
 export async function emergency(el) {
   const [contacts, pages, drills] = await Promise.all([api('r/contacts'), api('r/pages?slug=emergency'), api('r/emergency_drills')]);
