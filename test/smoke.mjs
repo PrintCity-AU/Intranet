@@ -114,6 +114,15 @@ const xs = await fetch(`${BASE}/api/r/notices`, { method: 'POST', headers: { 'X-
 ok(xs.status === 403, 'cross-site posts are blocked');
 ok((await call(STAFF, 'GET', 'audit')).status === 403 && (await call(ADMIN, 'GET', 'audit')).data.length > 0, 'activity log is admin only');
 
+// PDF exports: each one is logged, and record history is for managers only
+const ex = await call(STAFF, 'POST', 'exports', { entity: 'hazards', ids: [hz.id], label: 'HAZ test export' });
+ok(ex.status === 201 && ex.data.at, 'anyone can log a PDF export');
+const hist = await call(MGR, 'GET', `history/hazards?ids=${hz.id}`);
+ok(hist.status === 200 && hist.data.some((h) => h.action === 'create') && hist.data.some((h) => h.action === 'pdf-export' && h.user_email === STAFF), 'record history shows who created and who exported it');
+ok((await call(STAFF, 'GET', `history/hazards/${hz.id}`)).status === 403, 'staff cannot read record history');
+ok((await call(STAFF, 'POST', 'exports', { ids: [1] })).status === 400, 'an export must name what was exported');
+ok((await call(MGR, 'GET', 'prestarts?from=2000-01-01&to=2000-01-31')).data.length === 0 && (await call(MGR, 'GET', 'prestarts?from=nope')).status === 400, 'pre-start checks filter by date for exports');
+
 // Chemical register and UN number lookup data
 const chem = await call(MGR, 'POST', 'r/chemicals', { name: `Press wash ${run}`, un_number: '1263', shipping_name: 'Paint related material (flammable)', dg_class: '3', packing_group: 'III', erg_guide: '128', hazardous: 1 });
 ok(chem.status === 201 && chem.data.un_number === '1263' && chem.data.erg_guide === '128' && chem.data.packing_group === 'III', 'chemical saves UN number, class, packing group and guide');

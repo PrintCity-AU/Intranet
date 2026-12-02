@@ -3,6 +3,7 @@ import { RESOURCES } from '../schema.js';
 import { $, $$, api, esc, state, isManager, isAdmin, md, modal, toast, run, editRecord, confirmDelete, ppeBadges, fileLinks, statusBadge,
   badge, fmtDate, fmtDateTime, userName, dueBadge, riskBadge } from '../ui.js';
 
+const pdf = () => import('../pdf.js');
 const machineUrl = (id) => `${location.origin}/#/machines/${id}`;
 function qrSvg(text) {
   const qr = qrcode(0, 'M');
@@ -80,8 +81,9 @@ export async function machineDetail(el, { id }) {
     ${section('Service and inspection history', services.slice(0, 10).map((s, i) => `<a class="item" href="#/service/${s.id}"><div><strong>${fmtDate(s.done_on)}: ${esc(s.kind)}</strong><div class="muted">${esc(s.done_by)}${s.details ? ' · ' + esc(s.details) : ''}</div></div><div class="right">${i === 0 && s.next_due ? dueBadge(s.next_due, 30) : ''}</div></a>`).join('')
       + (isManager() ? `<p><a class="button" href="#/service/new?machine=${m.id}">Record a service or inspection</a></p>` : ''), isManager())}
     ${section('Test and tag', tags.map((t) => `<a class="item" href="#/testtag/${t.id}"><div><strong>${esc(t.name)}</strong><div class="muted">${esc(t.asset_no || '')}</div></div><div class="right">${dueBadge(t.next_due)}</div></a>`).join(''))}
-    ${isManager() ? `<div class="card section pad"><div class="row"><button data-edit>Edit machine</button><a class="button" href="#/qr/${m.id}">QR label</a>${isAdmin() ? '<button class="danger" data-del>Delete</button>' : ''}</div></div>` : ''}`;
+    <div class="card section pad"><div class="row"><button data-pdf>Download PDF</button>${isManager() ? `<button data-edit>Edit machine</button><a class="button" href="#/qr/${m.id}">QR label</a>${isAdmin() ? '<button class="danger" data-del>Delete</button>' : ''}` : ''}</div></div>`;
 
+  $('[data-pdf]', el).addEventListener('click', (e) => pdf().then((p) => p.downloadRecord(e.target, 'machines', m)));
   $('[data-edit]', el)?.addEventListener('click', () => editRecord('machines', m, { onSaved: () => machineDetail(el, { id }) }));
   $('[data-del]', el)?.addEventListener('click', () => confirmDelete('machines', m, () => { location.hash = '#/machines'; }));
   $('[data-prestart]', el)?.addEventListener('click', () => prestartForm(m, () => machineDetail(el, { id })));
@@ -109,11 +111,19 @@ function prestartForm(m, done) {
 
 export async function prestartLog(el) {
   const rows = await api('prestarts');
-  el.innerHTML = `<div class="page-head"><h1>Pre-start checks</h1></div>
+  el.innerHTML = `<div class="page-head"><h1>Pre-start checks</h1>${isManager() ? '<div class="row"><button data-pdfall>Download PDF</button></div>' : ''}</div>
     <p class="intro">Open a machine and tap "Pre-start check" to do one. The latest checks across all machines are listed here.</p>
-    <div class="list">${rows.length ? rows.map((p) => `<a class="item" href="#/machines/${p.machine_id}"><div><strong>${esc(state.machines.find((m) => m.id === p.machine_id)?.name || 'Removed machine')}</strong>
-      <div class="muted">${esc(userName(p.user_id))} · ${fmtDateTime(p.created_at)}${p.notes ? ' · ' + esc(p.notes) : ''}</div></div>
-      <div class="right">${p.all_ok ? badge('All OK', 'ok') : badge('Fault found', 'bad')}</div></a>`).join('') : '<p class="empty">No pre-start checks recorded yet.</p>'}</div>`;
+    <div class="list">${rows.length ? rows.map((p) => `<div class="item"><a href="#/machines/${p.machine_id}"><strong>${esc(state.machines.find((m) => m.id === p.machine_id)?.name || 'Removed machine')}</strong>
+      <div class="muted">${esc(userName(p.user_id))} · ${fmtDateTime(p.created_at)}${p.notes ? ' · ' + esc(p.notes) : ''}</div></a>
+      <div class="right">${p.all_ok ? badge('All OK', 'ok') : badge('Fault found', 'bad')}<button class="small" data-pdf="${p.id}" aria-label="Download PDF of this check">PDF</button></div></div>`).join('') : '<p class="empty">No pre-start checks recorded yet.</p>'}</div>`;
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-pdf]');
+    if (b) pdf().then((x) => x.downloadPrestart(b, rows.find((r) => r.id === Number(b.dataset.pdf))));
+    const all = e.target.closest('[data-pdfall]');
+    if (all) run(all, async () => (await pdf()).exportDialog('prestart_checks', rows, '', {
+      load: (from, to) => api(`prestarts?${new URLSearchParams({ ...(from && { from }), ...(to && { to }) })}`),
+    }));
+  });
 }
 
 export async function qrLabels(el, { id }) {
