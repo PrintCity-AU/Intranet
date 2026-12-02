@@ -1,7 +1,7 @@
 import qrcode from '../../vendor/qrcode.js';
 import { RESOURCES } from '../schema.js';
 import { $, $$, api, esc, state, isManager, isAdmin, md, modal, toast, run, editRecord, confirmDelete, ppeBadges, fileLinks, statusBadge,
-  badge, fmtDateTime, userName, dueBadge, riskBadge } from '../ui.js';
+  badge, fmtDate, fmtDateTime, userName, dueBadge, riskBadge } from '../ui.js';
 
 const machineUrl = (id) => `${location.origin}/#/machines/${id}`;
 function qrSvg(text) {
@@ -38,9 +38,9 @@ const section = (title, html, open = false) => (html ? `<details class="card sec
 
 export async function machineDetail(el, { id }) {
   const m = await api(`r/machines/${id}`);
-  const [modules, records, prestarts, hazards, tags] = await Promise.all([
+  const [modules, records, prestarts, hazards, tags, services] = await Promise.all([
     api(`r/training_modules?machine_id=${m.id}`), api('training/records'), api(`prestarts?machine_id=${m.id}`),
-    api(`r/hazards?machine_id=${m.id}`), api(`r/testtag_items?machine_id=${m.id}`),
+    api(`r/hazards?machine_id=${m.id}`), api(`r/testtag_items?machine_id=${m.id}`), api(`r/machine_service?machine_id=${m.id}`),
   ]);
   const active = modules.filter((x) => x.active);
   const mine = (mod) => records.find((r) => r.user_id === state.me.id && r.module_id === mod.id && r.state === 'Competent')
@@ -77,6 +77,8 @@ export async function machineDetail(el, { id }) {
     ${section('Training and sign-off', active.length ? active.map((mod) => { const r = mine(mod); return `<a class="item" href="#/training/${mod.id}"><div><strong>${esc(mod.title)}</strong><div class="muted">${esc(mod.summary || '')}</div></div><div class="right">${statusBadge(r ? r.state : 'Not started')}</div></a>`; }).join('') : (isManager() ? '<p class="muted">No training module for this machine yet. <a href="#/training-modules">Add one</a>.</p>' : ''), true)}
     ${section(`Open hazards (${openHaz.length})`, openHaz.map((h) => `<a class="item" href="#/hazards/${h.id}"><div><strong>${esc(h.title)}</strong><div class="muted">${fmtDateTime(h.created_at)}</div></div><div class="right">${riskBadge(h)} ${statusBadge(h.status)}</div></a>`).join(''), true)}
     ${section('Recent pre-start checks', prestarts.slice(0, 10).map((p) => `<div class="item"><div><strong>${esc(userName(p.user_id))}</strong><div class="muted">${fmtDateTime(p.created_at)}${p.notes ? ' · ' + esc(p.notes) : ''}</div></div><div class="right">${p.all_ok ? badge('All OK', 'ok') : badge('Fault found', 'bad')}</div></div>`).join(''))}
+    ${section('Service and inspection history', services.slice(0, 10).map((s, i) => `<a class="item" href="#/service/${s.id}"><div><strong>${fmtDate(s.done_on)}: ${esc(s.kind)}</strong><div class="muted">${esc(s.done_by)}${s.details ? ' · ' + esc(s.details) : ''}</div></div><div class="right">${i === 0 && s.next_due ? dueBadge(s.next_due, 30) : ''}</div></a>`).join('')
+      + (isManager() ? `<p><a class="button" href="#/service/new?machine=${m.id}">Record a service or inspection</a></p>` : ''), isManager())}
     ${section('Test and tag', tags.map((t) => `<a class="item" href="#/testtag/${t.id}"><div><strong>${esc(t.name)}</strong><div class="muted">${esc(t.asset_no || '')}</div></div><div class="right">${dueBadge(t.next_due)}</div></a>`).join(''))}
     ${isManager() ? `<div class="card section pad"><div class="row"><button data-edit>Edit machine</button><a class="button" href="#/qr/${m.id}">QR label</a>${isAdmin() ? '<button class="danger" data-del>Delete</button>' : ''}</div></div>` : ''}`;
 

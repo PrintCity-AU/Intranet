@@ -64,6 +64,10 @@ async function beforeWrite(name, data, existing, user, db) {
       data.next_due = addMonths(merged.last_tested, interval);
     }
   }
+  if (name === 'hearing_tests' && merged.tested_on && !merged.next_due) data.next_due = addMonths(merged.tested_on, 24);
+  if (name === 'incidents' && existing?.notifiable && data.notifiable === 0 && !isAdmin(user)) {
+    throw new HttpError(409, 'Only an admin can mark a notifiable incident as not notifiable. Add a note in the investigation findings instead.');
+  }
   if (name === 'leave') {
     if (merged.end_date < merged.start_date) throw new HttpError(400, 'The last day off is before the first day off.');
     if (existing && !isManager(user) && existing.status !== 'Pending') throw new HttpError(403, 'This request has already been decided. Ask a manager to change it.');
@@ -131,6 +135,8 @@ async function crud(name, id, request, env, user, url) {
     }
     if (name === 'leave') need(isManager(user) || existing.status === 'Pending', 403, 'This request has already been decided.');
     if (name === 'pages') need(!existing.slug, 409, 'This page is used by the app and cannot be deleted.');
+    // WHS Act s38(7): a record of each notifiable incident must be kept for at least 5 years.
+    if (name === 'incidents') need(!existing.notifiable, 409, 'Notifiable incidents must be kept for at least 5 years, so they cannot be deleted.');
     await db.prepare(`DELETE FROM ${name} WHERE id=?`).bind(id).run();
     await audit(db, user, 'delete', name, id, existing.title || existing.name);
     return json({ ok: true });

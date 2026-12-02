@@ -279,6 +279,19 @@ export async function custom(parts, request, env, user, url) {
     return json(rows.map((r) => (isManager(user) || r.user_id === user.id ? r : { ...r, type: null })));
   }
 
+  // ---- Backup -------------------------------------------------------------
+  // A full copy of the database as JSON, so records the law says to keep (5 years for notifiable
+  // incidents) survive a mistake or a lost Cloudflare account. Uploaded files stay in R2 and are not included.
+  if (a === 'backup' && m === 'GET') {
+    need(isAdmin(user));
+    const tables = (await all(db, `SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' ORDER BY name`)).map((t) => t.name);
+    const out = { exported_at: nowIso(), tables: {} };
+    for (const t of tables) out.tables[t] = await all(db, `SELECT * FROM "${t}"`);
+    await audit(db, user, 'export', 'backup', null, `${tables.length} tables`);
+    return new Response(JSON.stringify(out), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store',
+      'Content-Disposition': `attachment; filename="printcity-intranet-backup-${today()}.json"` } });
+  }
+
   // ---- Audit log ----------------------------------------------------------
   if (a === 'audit' && m === 'GET') {
     need(isAdmin(user));
@@ -319,6 +332,15 @@ export async function custom(parts, request, env, user, url) {
       out.pendingLeave = await all(db, `SELECT id, user_id, start_date, end_date, type FROM leave WHERE status='Pending'`);
       out.openIncidents = await all(db, `SELECT id, title, occurred_at, status, notifiable, regulator_notified_at FROM incidents WHERE status != 'Closed' ORDER BY occurred_at DESC`);
       out.policyReview = await all(db, `SELECT id, title, review_date FROM policies WHERE active=1 AND review_date IS NOT NULL AND review_date <= ?`, soon2);
+      // Only the latest record per machine or person counts, so an old "next due" date does not linger.
+      out.serviceDue = await all(db, `SELECT s.id, s.machine_id, s.kind, s.next_due FROM machine_service s WHERE s.next_due IS NOT NULL AND s.next_due <= ?
+        AND s.id = (SELECT t.id FROM machine_service t WHERE t.machine_id = s.machine_id ORDER BY t.done_on DESC, t.id DESC LIMIT 1) ORDER BY s.next_due`, soon);
+      out.hearingDue = await all(db, `SELECT h.id, h.user_id, h.next_due FROM hearing_tests h WHERE h.next_due IS NOT NULL AND h.next_due <= ?
+        AND h.id = (SELECT t.id FROM hearing_tests t WHERE t.user_id = h.user_id ORDER BY t.tested_on DESC, t.id DESC LIMIT 1) ORDER BY h.next_due`, soon2);
+      out.riskReview = await all(db, `SELECT id, title, review_date FROM risk_assessments WHERE status='Current' AND review_date IS NOT NULL AND review_date <= ? ORDER BY review_date`, soon2);
+      out.noiseReview = await all(db, `SELECT id, area, review_date FROM noise_assessments WHERE review_date IS NOT NULL AND review_date <= ? ORDER BY review_date`, soon2);
+      out.openConcerns = await all(db, `SELECT id, kind, created_at, status FROM concerns WHERE status != 'Closed' ORDER BY created_at DESC`);
+      out.lastDrill = (await one(db, `SELECT MAX(held_on) d FROM emergency_drills`))?.d || null;
     }
     const lastInjury = await one(db, `SELECT MAX(occurred_at) d FROM incidents WHERE type IN ('Injury','Illness')`);
     out.lastInjury = lastInjury?.d || null;

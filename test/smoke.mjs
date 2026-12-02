@@ -124,5 +124,31 @@ ok(un.un['1017'].tih && un.un['1017'].names[0].n === 'Chlorine', 'UN 1017 chlori
 ok(Object.values(un.un).every((e) => e.names.every((n) => un.guides[n.g])), 'every UN number points to a guide that exists');
 ok(!/\b911\b|Poison Control Center|inside back cover/.test(JSON.stringify(un.guides)), 'guides use Australian emergency numbers');
 
+// SafeWork SA gaps
+const contacts = (await call(STAFF, 'GET', 'r/contacts')).data;
+ok(contacts.some((c) => c.phone === '1300 365 255') && contacts.some((c) => c.phone === '1800 558 811') && contacts.find((c) => c.phone === '1800 777 209').name.includes('life-threatening'), 'SafeWork SA and Technical Regulator numbers are seeded');
+ok((await call(STAFF, 'GET', 'r/pages?slug=emergency')).data[0].content.includes('## Testing the plan'), 'emergency plan template covers testing');
+const inc = (await call(STAFF, 'POST', 'r/incidents', { title: `Crush ${run}`, occurred_at: '2026-12-01T10:00', type: 'Injury', description: 'x' })).data;
+await call(MGR, 'PUT', `r/incidents/${inc.id}`, { notifiable: true });
+ok((await call(ADMIN, 'DELETE', `r/incidents/${inc.id}`)).status === 409, 'notifiable incidents cannot be deleted');
+ok((await call(MGR, 'PUT', `r/incidents/${inc.id}`, { notifiable: false })).status === 409, 'a manager cannot un-flag a notifiable incident');
+const cc = (await call(STAFF, 'POST', 'r/concerns', { kind: 'Bullying', description: 'x', status: 'Closed' })).data;
+ok(cc.status === 'Open' && cc.reported_by === staff.data.id, 'staff can raise a confidential concern');
+ok((await call(other, 'GET', 'r/concerns')).data.length === 0 && (await call(other, 'GET', `r/concerns/${cc.id}`)).status === 403, 'other staff cannot see a concern');
+ok((await call(MGR, 'GET', 'r/concerns')).data.some((r) => r.id === cc.id), 'managers see concerns');
+ok((await call(STAFF, 'POST', 'r/hearing_tests', { user_id: staff.data.id, kind: 'Exit', tested_on: '2026-01-10' })).status === 403, 'staff cannot add hearing tests');
+const ht = (await call(MGR, 'POST', 'r/hearing_tests', { user_id: staff.data.id, kind: 'Baseline (within 3 months of starting)', tested_on: '2026-01-10' })).data;
+ok(ht.next_due === '2028-01-10', 'next hearing test defaults to 2 years');
+ok((await call(other, 'GET', `r/hearing_tests/${ht.id}`)).status === 403, 'hearing tests are private');
+await call(MGR, 'POST', 'r/machine_service', { machine_id: machine.id, done_on: '2025-01-01', kind: 'Scheduled service', done_by: 'Tech', next_due: '2025-06-01' });
+const dash = (await call(MGR, 'GET', 'dashboard')).data;
+ok(dash.serviceDue.some((s) => s.machine_id === dash.serviceDue[0].machine_id) && dash.lastDrill === null && dash.openConcerns.length >= 1, 'dashboard shows services due, drills and concerns');
+await call(MGR, 'POST', 'r/machine_service', { machine_id: machine.id, done_on: '2025-06-01', kind: 'Scheduled service', done_by: 'Tech', next_due: '2099-01-01' });
+ok(!(await call(MGR, 'GET', 'dashboard')).data.serviceDue.some((s) => s.machine_id === machine.id), 'a newer service clears the old due date');
+ok((await call(MGR, 'GET', 'backup')).status === 403, 'only an admin can download a backup');
+const bk = await fetch(`${BASE}/api/backup`, { headers: { 'X-Dev-User': ADMIN } });
+const bkData = await bk.json();
+ok(bk.headers.get('Content-Disposition').startsWith('attachment') && bkData.tables.incidents.length > 0, 'admin downloads a full backup');
+
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

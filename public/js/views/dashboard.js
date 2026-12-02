@@ -60,6 +60,17 @@ export async function dashboard(el) {
 
     ${mgr && d.sdsOld.length ? panel('Safety data sheets to update', d.sdsOld.length, d.sdsOld.map((c) => item(`#/chemicals/${c.id}`, c.name, c.sds_date ? 'SDS dated ' + fmtDate(c.sds_date) : 'No SDS date recorded', badge(c.sds_date ? 'Over or nearly 5 years old' : 'Missing', 'bad'))).join(''), { href: '#/chemicals' }) : ''}
 
+    ${mgr && d.openConcerns.length ? panel('Confidential concerns', d.openConcerns.length, d.openConcerns.map((c) => item(`#/concerns/${c.id}`, c.kind, fmtDate(c.created_at), statusBadge(c.status))).join(''), { href: '#/concerns' }) : ''}
+
+    ${mgr && (!d.lastDrill || daysUntil(d.lastDrill) < -365) ? panel('Emergency drill overdue', 0, `<p class="pad">${d.lastDrill ? `The last drill was on ${fmtDate(d.lastDrill)}.` : 'No emergency drill has been recorded.'} Run an evacuation drill at least once a year and record it.</p>`, { href: '#/drills' }) : ''}
+
+    ${mgr && d.serviceDue.length ? panel('Machine services due', d.serviceDue.length, d.serviceDue.map((s) => item(`#/service/${s.id}`, machineName(s.machine_id) || 'Machine', esc(s.kind), dueBadge(s.next_due, 30))).join(''), { href: '#/service' }) : ''}
+
+    ${mgr && d.hearingDue.length ? panel('Hearing tests due', d.hearingDue.length, d.hearingDue.map((h) => item(`#/hearing/${h.id}`, userName(h.user_id), '', dueBadge(h.next_due, 60))).join(''), { href: '#/hearing' }) : ''}
+
+    ${mgr && (d.riskReview.length || d.noiseReview.length) ? panel('Risk assessments due for review', d.riskReview.length + d.noiseReview.length,
+      [...d.riskReview.map((r) => item(`#/risks/${r.id}`, r.title, '', dueBadge(r.review_date, 60))), ...d.noiseReview.map((r) => item(`#/noise/${r.id}`, `Noise: ${r.area}`, '', dueBadge(r.review_date, 60)))].join(''), { href: '#/risks' }) : ''}
+
     ${mgr && d.policyReview.length ? panel('Policies due for review', d.policyReview.length, d.policyReview.map((p) => item(`#/policies/${p.id}`, p.title, '', dueBadge(p.review_date, 60))).join(''), { href: '#/policies' }) : ''}
 
     ${d.awayToday.length ? panel('Away today', 0, `<p class="pad">${d.awayToday.map((a) => esc(userName(a.user_id))).join(', ')}</p>`, { href: '#/leave' }) : ''}

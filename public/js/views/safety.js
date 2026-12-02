@@ -8,7 +8,7 @@ import { unLookup, guidesFor, openUnLookup, UN_DISCLAIMER, UN_TIH_ALERT, UN_WATE
 
 export const hazards = (el, params) => register(el, 'hazards', {
   title: 'Hazards and near misses', newLabel: 'Report a hazard or near miss',
-  intro: 'See something unsafe, or have a close call? Report it here. It takes a minute, and nobody gets in trouble for reporting.',
+  intro: 'See something unsafe, or have a close call? Report it here. It takes a minute, and nobody gets in trouble for reporting. Everyone can see these reports, so for bullying, harassment or anything personal use <a href="#/concerns">Confidential concerns</a> instead.',
   preset: () => (params.machine ? { machine_id: Number(params.machine), location: state.machines.find((m) => m.id === Number(params.machine))?.location || null } : {}),
   tabs: [{ label: 'Open', fn: (r) => r.status !== 'Closed' }, { label: 'Closed', fn: (r) => r.status === 'Closed' }, { label: 'All' }],
   row: (r) => ({ title: r.title, sub: `${esc(r.type)} · ${fmtDateTime(r.created_at)} · ${esc(userName(r.reported_by))}${r.machine_id ? ' · ' + esc(machineName(r.machine_id)) : ''}`, right: `${riskBadge(r)} ${statusBadge(r.status)}` }),
@@ -21,7 +21,11 @@ export const hazards = (el, params) => register(el, 'hazards', {
 
 export const incidents = (el, params) => register(el, 'incidents', {
   newLabel: 'Report an incident',
-  intro: `Record every injury, illness and incident, however small. ${isManager() ? 'A death, serious injury or dangerous incident is <strong>notifiable</strong>: call SafeWork SA on 1800 777 209 immediately, do not disturb the site, and keep the record for at least 5 years.' : 'You can see the incidents you have reported. Managers see the full register.'}`,
+  intro: `Record every injury, illness and incident, however small. ${isManager() ? `A death, serious injury or illness, or dangerous incident is <strong>notifiable</strong> and SafeWork SA must be told immediately:
+<br>• Death or life-threatening: call <a href="tel:1800777209">1800 777 209</a> (24 hours).
+    <br>• Other notifiable incidents: call <a href="tel:1300365255">1300 365 255</a> (business hours) or use the <a href="https://safework.sa.gov.au/notify" target="_blank" rel="noopener">online form</a>.
+    <br>• Electric shock or gas incident: the Office of the Technical Regulator on <a href="tel:1800558811">1800 558 811</a>.
+    <br>Do not disturb the site until SafeWork SA says you can, except to help someone or make it safe. If they ask for written notice, send it within 48 hours. Notifiable incident records are kept for at least 5 years and cannot be deleted.` : 'You can see the incidents you have reported. Managers see the full register.'}`,
   tabs: [{ label: 'Open', fn: (r) => r.status !== 'Closed' }, { label: 'Closed', fn: (r) => r.status === 'Closed' }, { label: 'All' }],
   row: (r) => ({ title: r.title, sub: `${esc(r.type)} · ${fmtDateTime(r.occurred_at)}${r.person_involved ? ' · ' + esc(r.person_involved) : ''}`,
     right: `${r.notifiable ? badge(r.regulator_notified_at ? 'Notifiable' : 'Notifiable: not yet reported', r.regulator_notified_at ? 'warn' : 'bad') : ''} ${statusBadge(r.status)}` }),
@@ -79,15 +83,19 @@ export async function chemicals(el, params) {
 }
 
 export async function emergency(el) {
-  const [contacts, pages] = await Promise.all([api('r/contacts'), api('r/pages?slug=emergency')]);
+  const [contacts, pages, drills] = await Promise.all([api('r/contacts'), api('r/pages?slug=emergency'), api('r/emergency_drills')]);
   const page = pages[0];
+  const lastDrill = drills[0];
   const groups = {};
   for (const c of contacts) (groups[c.role] ||= []).push(c);
   el.innerHTML = `<div class="page-head"><h1>Emergency</h1>${isManager() ? '<div class="row"><button data-add>Add contact</button><button data-editpage>Edit plan</button></div>' : ''}</div>
     <a class="emergency-call" href="tel:000">Call 000 for police, fire or ambulance</a>
     ${Object.entries(groups).map(([role, list]) => `<h2>${esc(role)}${list.length > 1 && !/service/i.test(role) ? 's' : ''}</h2><div class="list">${list.map((c) => `<div class="item"><div><strong>${esc(c.name)}</strong>${c.notes ? `<div class="muted">${esc(c.notes)}</div>` : ''}</div>
       <div class="right">${c.phone ? `<a class="button" href="tel:${esc(c.phone.replace(/\s/g, ''))}">Call ${esc(c.phone)}</a>` : ''}${isManager() ? `<button class="small" data-editc="${c.id}">Edit</button>` : ''}</div></div>`).join('')}</div>`).join('')}
-    ${page ? `<div class="card pad">${md(page.content)}${fileLinks(page.files)}</div>` : ''}`;
+    ${page ? `<div class="card pad">${md(page.content)}${fileLinks(page.files)}</div>` : ''}
+    <h2>Emergency drills</h2>
+    <p>${lastDrill ? `Last drill: ${fmtDate(lastDrill.held_on)} (${esc(lastDrill.kind.toLowerCase())}). ${daysUntil(lastDrill.held_on) < -365 ? badge('Over a year ago', 'bad') : ''}` : `${badge('No drill recorded', 'bad')} Run an evacuation drill at least once a year.`}
+    <a href="#/drills">${isManager() ? 'Record or view drills' : 'View drills'}</a></p>`;
   $('[data-add]', el)?.addEventListener('click', () => editRecord('contacts', {}, { onSaved: () => rerender() }));
   $('[data-editpage]', el)?.addEventListener('click', () => editRecord('pages', page || {}, { title: 'Emergency plan', preset: page ? {} : { slug: 'emergency', title: 'Emergency plan', category: 'Emergency' }, onSaved: () => rerender() }));
   $$('[data-editc]', el).forEach((b) => b.addEventListener('click', () => {
@@ -130,7 +138,7 @@ export const policies = async (el, params) => {
   return register(el, 'policies', {
     intro: 'Company policies. Where a policy asks for it, read it and tap "I have read and understood" so there is a record.',
     after: async () => { acks = await api('policies/acks'); },
-    tabs: isManager() ? [{ label: 'Current', fn: (r) => r.active }, { label: 'Retired', fn: (r) => !r.active }] : [{ label: 'Current', fn: (r) => r.active }],
+    tabs: isManager() ? [{ label: 'Current', fn: (r) => r.active }, { label: 'Drafts and retired', fn: (r) => !r.active }] : [{ label: 'Current', fn: (r) => r.active }],
     row: (r) => ({ title: r.title, sub: `${esc(r.category || '')} · version ${r.version || 1}`, right: !r.requires_ack ? '' : acked(r) ? badge('Acknowledged', 'ok') : badge('Please read', 'warn') }),
     skip: ['requires_ack', 'active'],
     extra: (box, rec, reopen) => {
@@ -163,4 +171,61 @@ export const notices = (el, params) => register(el, 'notices', {
   newLabel: 'Post a notice',
   row: (r) => ({ title: (r.pinned ? 'Pinned: ' : '') + r.title, sub: `${fmtDate(r.created_at)} · ${esc(userName(r.created_by))}`, right: r.expires && daysUntil(r.expires) < 0 ? badge('Expired', 'mid') : '' }),
   skip: ['pinned'],
+}, params);
+
+const residualBadge = (r) => { const k = riskRating(r.residual_likelihood, r.residual_consequence); return k ? badge(`${k.label} with controls`, k.cls) : ''; };
+
+export const riskAssessments = (el, params) => register(el, 'risk_assessments', {
+  route: 'risks', newLabel: 'Add a risk assessment',
+  intro: 'Risks that are not tied to one machine: lifting paper stock and rolls, loading the guillotine, chemicals, noise, workload, working at height. The law says these risks must be managed. Writing the assessment down is how we show it was done. Talk to the people who do the task before you finish one.',
+  tabs: [{ label: 'Current', fn: (r) => r.status === 'Current' }, { label: 'Drafts', fn: (r) => r.status === 'Draft' }, { label: 'Superseded', fn: (r) => r.status === 'Superseded' }, { label: 'All' }],
+  preset: () => ({ assessed_by: state.me.id, assessed_on: state.me.today }),
+  row: (r) => ({ title: r.title, sub: esc([r.category, r.location, machineName(r.machine_id)].filter(Boolean).join(' · ')), right: `${residualBadge(r) || riskBadge(r)} ${r.status === 'Current' && r.review_date ? dueBadge(r.review_date, 60) : statusBadge(r.status)}` }),
+  before: (r) => `<p>${riskBadge(r) ? 'Before controls: ' + riskBadge(r) : ''} ${residualBadge(r)}</p>`,
+  extra: (box, rec) => linkedActions(box, 'Risk assessment', rec),
+  empty: 'No risk assessments here.',
+}, params);
+
+export const serviceLog = (el, params) => register(el, 'machine_service', {
+  route: 'service', title: 'Machine service log', newLabel: 'Record a service or inspection',
+  intro: 'Services, repairs, inspections and guard checks for each machine, done the way the manufacturer says by someone competent. The next due date shows on the dashboard. You can also add these from a machine\'s page.',
+  preset: () => ({ done_on: state.me.today, ...(params.machine ? { machine_id: Number(params.machine) } : {}) }),
+  row: (r) => ({ title: `${machineName(r.machine_id) || 'Removed machine'}: ${r.kind}`, sub: `${fmtDate(r.done_on)} · ${esc(r.done_by)}`, right: r.next_due ? dueBadge(r.next_due, 30) : '' }),
+  detailTitle: (r) => `${machineName(r.machine_id)}: ${r.kind}`,
+}, params);
+
+export const drills = (el, params) => register(el, 'emergency_drills', {
+  route: 'drills', newLabel: 'Record a drill',
+  intro: 'Evacuation and other emergency drills. The emergency plan has to be tested, so run at least one a year and write down what went wrong. Raise a corrective action for anything that needs fixing.',
+  preset: () => ({ held_on: state.me.today, warden_id: state.me.id }),
+  row: (r) => ({ title: `${r.kind}${r.scenario ? ': ' + r.scenario : ''}`, sub: `${fmtDate(r.held_on)}${r.minutes ? ` · ${r.minutes} minutes` : ''}${r.people ? ` · ${r.people} people` : ''}`, right: r.issues ? badge('Problems found', 'warn') : badge('No problems', 'ok') }),
+  detailTitle: (r) => `${r.kind} drill, ${fmtDate(r.held_on)}`,
+  extra: (box, rec) => linkedActions(box, 'Emergency drill', rec),
+}, params);
+
+const over = (r) => (Number(r.laeq) >= 85 || Number(r.peak) >= 140);
+export const noise = (el, params) => register(el, 'noise_assessments', {
+  route: 'noise', title: 'Noise', newLabel: 'Add a noise measurement',
+  intro: `The workplace exposure standard for noise is an average of 85 dB(A) over an 8-hour shift, or a peak of 140 dB(C). Above that, noise must be reduced, and anyone who often has to wear hearing protection needs a hearing test within 3 months of starting and at least every 2 years. Get a competent person to measure the noisy areas and attach their report. ${isManager() ? '<a href="#/hearing">Hearing test register</a>.' : '<a href="#/hearing">Your hearing tests</a>.'}`,
+  row: (r) => ({ title: r.area, sub: `${fmtDate(r.assessed_on)}${r.laeq ? ` · ${r.laeq} dB(A)` : ''}${r.peak ? ` · peak ${r.peak} dB(C)` : ''}${r.machine_id ? ' · ' + esc(machineName(r.machine_id)) : ''}`,
+    right: over(r) ? badge('Over the standard', 'bad') : r.laeq || r.peak ? badge('Under the standard', 'ok') : '' }),
+  extra: (box, rec) => linkedActions(box, 'Noise assessment', rec),
+}, params);
+
+export const hearing = (el, params) => register(el, 'hearing_tests', {
+  route: 'hearing', title: 'Hearing tests', newLabel: 'Record a hearing test',
+  intro: isManager() ? 'Hearing test (audiometric) records. Required for anyone who often has to wear hearing protection because noise is over the standard: a baseline within 3 months of starting, then at least every 2 years. These are health records, so staff only see their own.' : 'Your hearing test results. Only you and managers can see these.',
+  row: (r) => ({ title: userName(r.user_id), sub: `${esc(r.kind.split(' (')[0])} · ${fmtDate(r.tested_on)}${r.result ? ' · ' + esc(r.result) : ''}`, right: r.next_due ? dueBadge(r.next_due, 60) : '' }),
+  detailTitle: (r) => `Hearing test: ${userName(r.user_id)}`,
+}, params);
+
+export const concerns = (el, params) => register(el, 'concerns', {
+  title: 'Confidential concerns', newLabel: 'Raise a concern',
+  intro: isManager() ? 'Reports about bullying, harassment, workload, fatigue, aggression or conflict. Only managers and the person who raised a concern can see it. Act promptly, keep it confidential, and record what you did in the outcome. These are psychosocial hazards, and the law treats them like any other hazard.'
+    : 'Worried about bullying, harassment, sexual harassment, workload, long hours, aggression or conflict at work? Tell us here. Only managers can see what you write, plus you. Nobody will be treated badly for raising a concern in good faith. If it is about a manager, you can also go straight to the owner.',
+  tabs: [{ label: 'Open', fn: (r) => r.status !== 'Closed' }, { label: 'Closed', fn: (r) => r.status === 'Closed' }, { label: 'All' }],
+  row: (r) => ({ title: r.kind, sub: `${fmtDateTime(r.created_at)}${isManager() ? ' · ' + esc(userName(r.reported_by)) : ''}`, right: statusBadge(r.status) }),
+  detailTitle: (r) => r.kind,
+  onCreated: () => toast('Thank you. A manager will follow this up with you.'),
+  empty: 'Nothing here.',
 }, params);
