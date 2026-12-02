@@ -164,7 +164,10 @@ export async function users(el) {
     <p class="intro">People appear here automatically the first time they sign in. Add them in advance if you want to set their role and manager first. Who is allowed to sign in at all is controlled in Cloudflare Access.</p>
     <div class="list">${state.users.map((u) => `<button class="item" data-u="${u.id}"><div><strong>${esc(u.name)}</strong><div class="muted">${esc(u.email)}${u.position ? ' · ' + esc(u.position) : ''}${u.manager_id ? ' · reports to ' + esc(userName(u.manager_id)) : ''}</div></div>
       <div class="right">${badge(u.role, u.role === 'admin' ? 'bad' : u.role === 'manager' ? 'warn' : 'mid')}${u.active ? '' : badge('Inactive', 'mid')}</div></button>`).join('')}</div>
-    <p><a href="#/audit">View the activity log</a></p>`;
+    <p><a href="#/audit">View the activity log</a></p>
+    <h2>Backup</h2>
+    <p class="intro">Download a full copy of the intranet's records and keep it somewhere safe, such as the company drive. Do this at least once a month. Incident records have to be kept for at least 5 years, and Cloudflare can only roll the database back about 30 days. Uploaded photos and documents are not in the download; they stay in Cloudflare storage.</p>
+    <p><a class="button" href="/api/backup" download>Download a backup</a></p>`;
   const open = (u) => {
     const d = modal(u.id ? u.name : 'Add a person', userForm(u));
     $('form', d).addEventListener('submit', (e) => { e.preventDefault(); const f = e.target.elements;

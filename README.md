@@ -16,7 +16,12 @@ Staff can install it on a phone from the browser ("Add to Home Screen").
 | Test and tag | Electrical items, RCDs, extinguishers and first aid kits with test history and next-due dates. |
 | Licences and tickets | Forklift, first aid, warden and other tickets with expiry reminders. |
 | Chemicals and SDS | Chemical register with safety data sheets, flagged when an SDS reaches 5 years old. |
-| Emergency | One-tap call buttons, first aiders and wardens, and the emergency plan. |
+| Emergency | One-tap call buttons, first aiders and wardens, an emergency plan template, and a drill log. |
+| Risk assessments | Risks that are not tied to one machine (manual handling, chemicals, noise, psychosocial), with before and after ratings and review dates. |
+| Machine service log | Dated services, repairs, inspections and guard checks per machine, with the next due date on the dashboard. |
+| Noise and hearing | Noise measurements against the exposure standard, and a private hearing test register (2-yearly reminders). |
+| Confidential concerns | Bullying, harassment, workload and other psychosocial concerns. Only managers and the reporter can see them. |
+| Backup | Admins can download the whole database as JSON from Manage people. Notifiable incidents cannot be deleted. |
 | Toolbox talks | Minutes and attendance, with each person confirming they attended. |
 | Policies | Policy library with "read and acknowledged" records per version. |
 | Team | Staff directory, org chart, leave calendar and requests, uniform ordering with manager approval, noticeboard, handbook pages. |
