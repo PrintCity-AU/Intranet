@@ -204,6 +204,12 @@ const FIXES = {
     `INSERT INTO policies (title, category, content, version, requires_ack, active, created_at) SELECT ?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM policies WHERE title=?)`,
     [h.title, HANDBOOK_CATEGORY, h.content, 1, 1, 0, '$now', h.title],
   ]),
+  // Ryan approved the handbook on 2026-12-03: take the draft line off each section and switch it on.
+  // Only touches sections that are still inactive, so a section someone has switched off since stays off.
+  'activate-handbook-2026-12': HANDBOOK_SECTIONS.map((h) => [
+    `UPDATE policies SET content=REPLACE(content, ?, ''), active=1, updated_at=? WHERE title=? AND active=0`,
+    [h.content.split('\n\n')[0] + '\n\n', '$now', h.title],
+  ]),
 };
 
 async function ensureResourceTables(db) {

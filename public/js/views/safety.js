@@ -143,10 +143,13 @@ export const toolbox = async (el, params) => {
 
 export const policies = async (el, params) => {
   let acks = await api('policies/acks');
+  let all = [];
   const acked = (p, uid = state.me.id) => acks.find((a) => a.policy_id === p.id && a.user_id === uid && a.version === (p.version || 1));
+  if (isManager()) el.addEventListener('click', (e) => { if (e.target.closest('[data-ackgrid]')) ackGrid(all, acks, acked); });
   return register(el, 'policies', {
-    intro: 'Company policies. Where a policy asks for it, read it and tap "I have read and understood" so there is a record.',
-    after: async () => { acks = await api('policies/acks'); },
+    intro: 'Company policies. Where a policy asks for it, read it and tap "I have read and understood" so there is a record.'
+      + (isManager() ? ' <button data-ackgrid>Who has acknowledged</button>' : ''),
+    after: async (rows) => { all = rows; acks = await api('policies/acks'); },
     tabs: isManager() ? [{ label: 'Current', fn: (r) => r.active }, { label: 'Drafts and retired', fn: (r) => !r.active }] : [{ label: 'Current', fn: (r) => r.active }],
     row: (r) => ({ title: r.title, sub: `${esc(r.category || '')} · version ${r.version || 1}`, right: !r.requires_ack ? '' : acked(r) ? badge('Acknowledged', 'ok') : badge('Please read', 'warn') }),
     skip: ['requires_ack', 'active'],
@@ -168,6 +171,38 @@ export const policies = async (el, params) => {
     },
   }, params);
 };
+
+// Manager overview: every active policy that needs acknowledging, against every active person.
+// An acknowledgement of an older version counts as "old version", not done.
+function ackGrid(rows, acks, acked) {
+  const pols = rows.filter((p) => p.active && p.requires_ack);
+  const people = state.users.filter((u) => u.active).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+  const status = (p, u) => {
+    const a = acked(p, u.id);
+    if (a) return { ok: true, at: a.acked_at };
+    const old = acks.filter((x) => x.policy_id === p.id && x.user_id === u.id).sort((x, y) => y.version - x.version)[0];
+    return { ok: false, old };
+  };
+  const short = (t) => t.replace(/^Employee handbook /, 'Handbook ');
+  const owing = people.map((u) => ({ u, n: pols.filter((p) => !status(p, u).ok).length }));
+  const total = owing.reduce((t, o) => t + o.n, 0);
+  const cell = (p, u) => {
+    const s = status(p, u);
+    if (s.ok) return `<td class="text-ok" title="${esc(fmtDateTime(s.at))}">&#10003;</td>`;
+    return `<td class="text-bad" title="${s.old ? 'Acknowledged version ' + s.old.version + ' only' : 'Not yet'}">${s.old ? 'old version' : '&#10007;'}</td>`;
+  };
+  const d = modal('Who has acknowledged', !pols.length ? '<p class="empty">No active policies need acknowledging.</p>' : `
+    <div class="alert ${total ? 'warn' : 'ok'}">${total ? `${total} acknowledgement${total === 1 ? '' : 's'} outstanding.` : 'Everyone is up to date.'}</div>
+    <p>${owing.map((o) => `${esc(o.u.name || o.u.email)}: ${o.n ? `<strong class="text-bad">${o.n} to do</strong>` : '<span class="text-ok">all done</span>'}`).join(' &middot; ')}</p>
+    <div class="scroll"><table class="matrix"><thead><tr><th>Policy (version)</th>${people.map((u) => `<th>${esc(u.name || u.email)}</th>`).join('')}</tr></thead>
+    <tbody>${pols.map((p) => `<tr><th><a href="#/policies/${p.id}" data-close>${esc(short(p.title))}</a> (v${p.version || 1})</th>${people.map((u) => cell(p, u)).join('')}</tr>`).join('')}</tbody></table></div>
+    <p class="muted small">&#10003; acknowledged the current version (hover for the date). &#10007; not yet. "Old version" means they signed an earlier version and need to read it again.</p>
+    <p><button data-gridcsv>Export all</button></p>`, { wide: true });
+  $$('[data-close]', d).forEach((a) => a.addEventListener('click', () => d.close()));
+  $('[data-gridcsv]', d)?.addEventListener('click', () => downloadCsv('policy-acknowledgements-all.csv', [['Policy', 'Current version', 'Person', 'Status', 'Acknowledged at'],
+    ...pols.flatMap((p) => people.map((u) => { const s = status(p, u); return [p.title, p.version || 1, u.name || u.email,
+      s.ok ? 'Acknowledged' : s.old ? `Old version (v${s.old.version})` : 'Not yet', s.ok ? s.at : s.old ? s.old.acked_at : '']; }))]));
+}
 
 export const handbook = (el, params) => register(el, 'pages', {
   route: 'handbook', title: 'Handbook', newLabel: 'Add a page',
