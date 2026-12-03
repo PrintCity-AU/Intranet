@@ -10,6 +10,11 @@ export const isManager = (u) => rank(u.role) >= 1;
 export const isAdmin = (u) => u.role === 'admin';
 export const need = (cond, status = 403, msg = 'You do not have permission to do that.') => { if (!cond) throw new HttpError(status, msg); };
 export const nowIso = () => new Date().toISOString();
+
+// Leave is booked in Xero for now, so the leave calendar and requests are switched off unless the
+// Pages variable LEAVE_CALENDAR is set to "on". Records already in the leave table are kept either way.
+export const leaveOn = (env) => /^(on|true|yes|1)$/i.test(String(env.LEAVE_CALENDAR || '').trim());
+export const LEAVE_OFF = 'Leave is booked in Xero, so the intranet leave calendar is switched off.';
 // "Today" for due dates is the date in Adelaide, not UTC.
 export const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Adelaide' }).format(new Date());
 export function addMonths(dateStr, months) {
@@ -200,6 +205,7 @@ export async function handle(context) {
     await ensureSchema(env.DB);
     const user = await currentUser(request, env);
     if (parts[0] === 'r' && RESOURCES[parts[1]]) {
+      if (parts[1] === 'leave' && !leaveOn(env)) throw new HttpError(404, LEAVE_OFF);
       const id = parts[2] ? Number(parts[2]) : null;
       if (parts[2] && !Number.isInteger(id)) throw new HttpError(400, 'Bad id');
       return await crud(parts[1], id, request, env, user, url);

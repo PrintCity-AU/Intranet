@@ -148,7 +148,7 @@ function userForm(u = {}) {
     ${u.id ? `<p class="muted">${esc(u.email)}</p>` : '<label class="field"><span>Work email <em>*</em></span><input type="email" name="email" required></label>'}
     <label class="field"><span>Name</span><input type="text" name="name" value="${esc(u.name)}"></label>
     <label class="field"><span>Role</span><select name="role">${ROLES.map((r) => `<option ${r === (u.role || 'staff') ? 'selected' : ''}>${r}</option>`).join('')}</select>
-      <span class="hint">Staff: use everything. Manager: also approves uniforms and leave, signs off training, manages the registers. Admin: also manages people and roles.</span></label>
+      <span class="hint">Staff: use everything. Manager: also approves uniforms${state.me.features?.leave ? ' and leave' : ''}, signs off training, manages the registers. Admin: also manages people and roles.</span></label>
     <label class="field"><span>Position</span><input type="text" name="position" value="${esc(u.position)}"></label>
     <label class="field"><span>Department</span><input type="text" name="department" value="${esc(u.department)}"></label>
     <label class="field"><span>Phone</span><input type="tel" name="phone" value="${esc(u.phone)}"></label>

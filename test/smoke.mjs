@@ -118,13 +118,20 @@ ok((await call(STAFF, 'POST', `uniform-orders/${order.id}/status`, { status: 'Ap
 ok((await call(MGR, 'POST', `uniform-orders/${order.id}/status`, { status: 'Approved' })).status === 200, 'manager approves');
 ok((await call(MGR, 'GET', 'uniform-orders')).data.find((o) => o.id === order.id).total === 60, 'order total is calculated on the server');
 
-// Leave and policies
-const lv = (await call(STAFF, 'POST', 'r/leave', { type: 'Annual leave', start_date: '2026-12-21', end_date: '2026-12-24', status: 'Approved' })).data;
-ok(lv.status === 'Pending', 'staff cannot approve their own leave');
-ok((await call(STAFF, 'POST', 'r/leave', { type: 'Annual leave', start_date: '2026-12-21', end_date: '2026-12-01' })).status === 400, 'leave dates validated');
-await call(MGR, 'PUT', `r/leave/${lv.id}`, { status: 'Approved' });
-ok((await call(STAFF, 'PUT', `r/leave/${lv.id}`, { end_date: '2027-01-30' })).status === 403, 'decided leave cannot be edited by staff');
-ok((await call(other, 'GET', 'leave-calendar')).data.find((l) => l.id === lv.id).type === null, 'calendar hides the leave type from other staff');
+// Leave (only while LEAVE_CALENDAR=on; run "npm run dev -- --binding LEAVE_CALENDAR=on" to test it switched on) and policies
+if (staff.data.features?.leave) {
+  const lv = (await call(STAFF, 'POST', 'r/leave', { type: 'Annual leave', start_date: '2026-12-21', end_date: '2026-12-24', status: 'Approved' })).data;
+  ok(lv.status === 'Pending', 'staff cannot approve their own leave');
+  ok((await call(STAFF, 'POST', 'r/leave', { type: 'Annual leave', start_date: '2026-12-21', end_date: '2026-12-01' })).status === 400, 'leave dates validated');
+  await call(MGR, 'PUT', `r/leave/${lv.id}`, { status: 'Approved' });
+  ok((await call(STAFF, 'PUT', `r/leave/${lv.id}`, { end_date: '2027-01-30' })).status === 403, 'decided leave cannot be edited by staff');
+  ok((await call(other, 'GET', 'leave-calendar')).data.find((l) => l.id === lv.id).type === null, 'calendar hides the leave type from other staff');
+} else {
+  ok((await call(STAFF, 'POST', 'r/leave', { type: 'Annual leave', start_date: '2026-12-21', end_date: '2026-12-24' })).status === 404, 'leave requests refused while switched off');
+  ok((await call(MGR, 'GET', 'r/leave')).status === 404 && (await call(STAFF, 'GET', 'leave-calendar')).status === 404, 'leave calendar refused while switched off');
+  const dash = (await call(MGR, 'GET', 'dashboard')).data;
+  ok(dash.pendingLeave.length === 0 && dash.awayToday.length === 0, 'dashboard shows no leave while switched off');
+}
 const pol = (await call(MGR, 'POST', 'r/policies', { title: `WHS policy ${run}`, content: 'Be safe' })).data;
 ok((await call(STAFF, 'GET', 'dashboard')).data.policiesToRead.some((p) => p.id === pol.id), 'unread policy shows on the dashboard');
 await call(STAFF, 'POST', `policies/${pol.id}/ack`);
