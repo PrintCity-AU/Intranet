@@ -105,10 +105,13 @@ async function crud(name, id, request, env, user, url) {
   const method = request.method;
   const out = (row) => (name === 'training_modules' ? hideQuizAnswers(decodeRow(name, row), user) : decodeRow(name, row));
   const ownOnly = res.readScope === 'own' && !isManager(user);
+  // Drafts (active = 0) of resources marked hideInactive are for managers only.
+  const activeOnly = res.hideInactive && !isManager(user);
 
   if (method === 'GET' && !id) {
     const where = [], args = [];
     if (ownOnly) { where.push(`${res.owner} = ?`); args.push(user.id); }
+    if (activeOnly) where.push('active = 1');
     for (const f of res.fields) {
       const v = url.searchParams.get(f.k);
       if (v !== null) { where.push(`${f.k} = ?`); args.push(v); }
@@ -123,6 +126,7 @@ async function crud(name, id, request, env, user, url) {
     existing = await db.prepare(`SELECT * FROM ${name} WHERE id=?`).bind(id).first();
     need(existing, 404, 'That record no longer exists.');
     if (ownOnly) need(existing[res.owner] === user.id);
+    if (activeOnly) need(Number(existing.active) === 1, 404, 'That record no longer exists.');
   }
   if (method === 'GET') return json(out(existing));
 

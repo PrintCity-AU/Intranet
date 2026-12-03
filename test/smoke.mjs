@@ -129,6 +129,10 @@ const pol = (await call(MGR, 'POST', 'r/policies', { title: `WHS policy ${run}`,
 ok((await call(STAFF, 'GET', 'dashboard')).data.policiesToRead.some((p) => p.id === pol.id), 'unread policy shows on the dashboard');
 await call(STAFF, 'POST', `policies/${pol.id}/ack`);
 ok(!(await call(STAFF, 'GET', 'dashboard')).data.policiesToRead.some((p) => p.id === pol.id), 'acknowledging clears it');
+const draft = (await call(MGR, 'POST', 'r/policies', { title: `Draft policy ${run}`, content: 'Not yet', active: 0 })).data;
+ok(!(await call(STAFF, 'GET', 'r/policies')).data.some((p) => p.id === draft.id), 'staff do not see draft policies');
+ok((await call(STAFF, 'GET', `r/policies/${draft.id}`)).status === 404, 'staff cannot open a draft policy');
+ok((await call(MGR, 'GET', 'r/policies')).data.some((p) => p.id === draft.id), 'managers see draft policies');
 
 // Files and request safety
 const fd = new FormData();
