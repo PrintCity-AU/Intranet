@@ -2,7 +2,7 @@
 // so there is no SQL to run by hand in the Cloudflare dashboard.
 import { RESOURCES } from '../public/js/schema.js';
 import { SEED_MACHINES } from './seed-machines.js';
-import { HANDBOOK_SECTIONS, HANDBOOK_CATEGORY } from './handbook.js';
+import { HANDBOOK_SECTIONS, HANDBOOK_CATEGORY, LEAVE_REQUEST_OLD, LEAVE_REQUEST_NEW } from './handbook.js';
 
 const INT_TYPES = ['bool', 'user', 'machine'];
 const colType = (t) => (INT_TYPES.includes(t) ? 'INTEGER' : t === 'number' ? 'NUMERIC' : 'TEXT');
@@ -210,6 +210,12 @@ const FIXES = {
     `UPDATE policies SET content=REPLACE(content, ?, ''), active=1, updated_at=? WHERE title=? AND active=0`,
     [h.content.split('\n\n')[0] + '\n\n', '$now', h.title],
   ]),
+  // Ryan chose on 2026-12-03 to say leave is requested in Xero. Raising the version asks staff to acknowledge
+  // section 04 again. Only runs where the old sentence is still there, so a hand-edited section is left alone.
+  'handbook-leave-xero-2026-12': [
+    [`UPDATE policies SET content=REPLACE(content, ?, ?), version=COALESCE(version, 1) + 1, updated_at=? WHERE title=? AND instr(content, ?) > 0`,
+      [LEAVE_REQUEST_OLD, LEAVE_REQUEST_NEW, '$now', 'Employee handbook 04: Leave', LEAVE_REQUEST_OLD]],
+  ],
 };
 
 async function ensureResourceTables(db) {
