@@ -13,7 +13,7 @@ Staff can install it on a phone from the browser ("Add to Home Screen").
 | Hazards and near misses | Anyone can report in a minute, with photos and a risk rating. Managers raise corrective actions with an owner and due date. |
 | Incident register | Injuries and incidents, with notifiable-incident tracking. Staff see only what they reported. |
 | Pre-start checks | A checklist per machine. A failed item raises a hazard automatically. |
-| Test and tag | Electrical items, RCDs, extinguishers and first aid kits with test history and next-due dates. |
+| Test and tag | Electrical items, RCDs, extinguishers and first aid kits with test history and next-due dates. Managers can **import the contractor's report** (CSV or Excel): match the columns, check a preview, and existing items are matched by tag number so nothing is added twice. Each import is in the activity log. |
 | Licences and tickets | Forklift, first aid, warden and other tickets with expiry reminders. |
 | Chemicals and SDS | Chemical register with safety data sheets, flagged when an SDS reaches 5 years old. Look up a UN number to see the emergency response guide and fill in the dangerous goods details. |
 | Emergency | One-tap call buttons, first aiders and wardens, an emergency plan template, and a drill log. |

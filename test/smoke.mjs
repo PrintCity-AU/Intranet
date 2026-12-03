@@ -77,6 +77,32 @@ const tag = (await call(MGR, 'POST', 'r/testtag_items', { name: 'Heat gun', envi
 await call(MGR, 'POST', 'r/testtag_tests', { item_id: tag.id, tested_on: '2026-08-31', result: 'Pass', tested_by: 'Sparky' });
 ok((await call(MGR, 'GET', `r/testtag_items/${tag.id}`)).data.next_due === '2027-02-28', 'recording a test sets the next due date');
 
+// Test and tag import
+const T1 = `IMP-${run}-1`, T2 = `IMP-${run}-2`;
+const report = { file: 'tagger.xlsx', items: [
+  { asset_no: T1, name: 'Kettle', kind: 'Electrical appliance', location: 'Lunch room', environment: 'Workshop / production floor (6 months)', interval_months: 6,
+    tests: [{ tested_on: '2025-12-01', result: 'Pass', tested_by: 'Acme' }, { tested_on: '2026-06-03', result: 'Pass', tested_by: 'Acme', next_due: '2026-12-03' }] },
+  { asset_no: T2, name: 'Lead', kind: 'Extension lead / power board', interval_months: 3, environment: 'Hire or portable site equipment (3 months)', tests: [{ tested_on: '2026-06-03', result: 'Fail', tested_by: 'Acme', notes: 'Cut sheath' }] },
+] };
+ok((await call(STAFF, 'POST', 'testtag/import', report)).status === 403, 'staff cannot import');
+ok((await call(MGR, 'POST', 'testtag/import', { items: [{ name: 'X', tests: [{ tested_on: '2099-01-01', result: 'Pass', tested_by: 'A' }] }] })).status === 400, 'future test dates rejected');
+ok((await call(MGR, 'POST', 'testtag/import', { items: [{ name: 'X', tests: [{ tested_on: '2026-01-01', result: 'Maybe', tested_by: 'A' }] }] })).status === 400, 'bad result rejected');
+const imp = (await call(MGR, 'POST', 'testtag/import', report)).data;
+ok(imp.created === 2 && imp.tests_added === 3 && imp.tests_skipped === 0, 'import creates items with their test history');
+const k1 = (await call(MGR, 'GET', `r/testtag_items?asset_no=${T1}`)).data[0];
+const k2 = (await call(MGR, 'GET', `r/testtag_items?asset_no=${T2}`)).data[0];
+ok(k1.last_tested === '2026-06-03' && k1.next_due === '2026-12-03' && k1.status === 'In service' && k1.tested_by === 'Acme', 'imported item shows the latest test and the report\'s next due date');
+ok(k2.status === 'Failed - removed from service' && k2.next_due === '2026-09-03', 'failed item is out of service, next due from frequency');
+ok((await call(MGR, 'GET', `r/testtag_tests?item_id=${k1.id}`)).data.length === 2, 'both kettle tests are in the history');
+const again = (await call(MGR, 'POST', 'testtag/import', { file: 'tagger.xlsx', items: [{ ...report.items[0], asset_no: T1.toLowerCase() + ' ', tests: [...report.items[0].tests, { tested_on: '2026-11-30', result: 'Pass', tested_by: 'Acme 2' }] }] })).data;
+ok(again.created === 0 && again.updated === 1 && again.tests_added === 1 && again.tests_skipped === 2, 're-import matches by tag number and only adds the new test');
+const k1b = (await call(MGR, 'GET', `r/testtag_items/${k1.id}`)).data;
+ok(k1b.last_tested === '2026-11-30' && k1b.next_due === '2027-05-30' && k1b.tested_by === 'Acme 2', 'newer imported test updates the item');
+const older = (await call(MGR, 'POST', 'testtag/import', { file: 'old.csv', items: [{ asset_no: T1, name: 'Kettle', tests: [{ tested_on: '2024-06-01', result: 'Fail', tested_by: 'Old' }] }] })).data;
+ok(older.tests_added === 1 && (await call(MGR, 'GET', `r/testtag_items/${k1.id}`)).data.last_tested === '2026-11-30', 'older imported test goes into history without changing the current status');
+const log = (await call(ADMIN, 'GET', 'audit')).data;
+ok(log.some((l) => l.action === 'import' && l.entity === 'testtag_items' && l.entity_id === k1.id) && log.some((l) => l.entity === 'testtag_import' && /tagger\.xlsx: 2 new items/.test(l.detail)), 'imports are in the activity log');
+
 // Privacy
 await call(STAFF, 'POST', 'r/incidents', { title: 'Cut finger', occurred_at: '2026-11-01T10:00', type: 'Injury', description: 'x' });
 await call(STAFF, 'POST', 'r/licences', { type: 'First aid', expires: '2026-12-01', user_id: mgr.data.id });

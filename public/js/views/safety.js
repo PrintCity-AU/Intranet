@@ -48,9 +48,17 @@ export const licences = (el, params) => register(el, 'licences', {
   detailTitle: (r) => `${r.type}: ${userName(r.user_id)}`,
 }, params);
 
-export const testtag = (el, params) => register(el, 'testtag_items', {
+export const testtag = async (el, params) => {
+  const reg = await testtagRegister(el, params);
+  if (isManager()) {
+    $('.page-head .row', el).insertAdjacentHTML('beforeend', '<button data-import>Import report</button>');
+    $('[data-import]', el).addEventListener('click', (e) => run(e.target, async () => (await import('./tagimport-ui.js')).openImport(reg.load)));
+  }
+  return reg;
+};
+const testtagRegister = (el, params) => register(el, 'testtag_items', {
   route: 'testtag', title: 'Test and tag and inspections', newLabel: 'Add item',
-  intro: 'Electrical equipment, leads, safety switches, fire extinguishers and first aid kits that need regular testing. Items due in the next 30 days show on the dashboard. Frequencies follow AS/NZS 3760; confirm them with your test and tag contractor.',
+  intro: 'Electrical equipment, leads, safety switches, fire extinguishers and first aid kits that need regular testing. Items due in the next 30 days show on the dashboard. Managers can load the contractor\'s report with <strong>Import report</strong>. Frequencies follow AS/NZS 3760; confirm them with your test and tag contractor.',
   tabs: [{ label: 'Due or overdue', fn: (r) => r.status === 'In service' && (daysUntil(r.next_due) === null || daysUntil(r.next_due) <= 30) }, { label: 'All in service', fn: (r) => r.status === 'In service' }, { label: 'Out of service', fn: (r) => r.status !== 'In service' }],
   row: (r) => ({ title: r.name, sub: esc([r.kind, r.asset_no, r.location].filter(Boolean).join(' · ')), right: r.status === 'In service' ? dueBadge(r.next_due, 30, 'Never tested') : badge(r.status, 'bad') }),
   extra: async (box, rec, reopen) => {
