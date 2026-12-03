@@ -1,7 +1,8 @@
 // Endpoints that need more than simple create/read/update/delete.
 import { json, isManager, isAdmin, need, nowIso, today, addMonths, audit, decodeRow } from './api.js';
 import { HttpError } from './auth.js';
-import { ROLES } from '../public/js/schema.js';
+import { ROLES, TESTTAG_ENV } from '../public/js/schema.js';
+import { itemKey, KINDS } from '../public/js/tagimport.js';
 
 const all = async (db, sql, ...args) => (await db.prepare(sql).bind(...args).all()).results;
 const one = (db, sql, ...args) => db.prepare(sql).bind(...args).first();
@@ -12,6 +13,28 @@ function publicUser(u, viewer) {
     phone: u.phone, manager_id: u.manager_id, start_date: u.start_date, active: u.active };
   if (isManager(viewer) || viewer.id === u.id) { o.emergency_name = u.emergency_name; o.emergency_phone = u.emergency_phone; o.last_seen = u.last_seen; }
   return o;
+}
+
+// One item from a test and tag import, checked the same way the add and edit forms check it.
+const isDate = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s));
+const str = (v, max) => (v === null || v === undefined || String(v).trim() === '' ? null : String(v).trim().slice(0, max));
+function cleanImportItem(it, i, day) {
+  const where = `Item ${i + 1}${it?.asset_no ? ` (tag ${String(it.asset_no).slice(0, 40)})` : ''}`;
+  if (!it || typeof it !== 'object') throw new HttpError(400, `${where} is not valid.`);
+  const name = str(it.name, 300);
+  if (!name) throw new HttpError(400, `${where} has no description.`);
+  const interval = Number(it.interval_months);
+  const environment = Object.hasOwn(TESTTAG_ENV, it.environment) ? it.environment : Object.keys(TESTTAG_ENV)[0];
+  const tests = (Array.isArray(it.tests) ? it.tests : []).slice(0, 200).map((t) => {
+    if (!isDate(t?.tested_on) || t.tested_on > day) throw new HttpError(400, `${where} has a test date that is not a valid past date.`);
+    if (!['Pass', 'Fail'].includes(t.result)) throw new HttpError(400, `${where} has a result that is not Pass or Fail.`);
+    const tested_by = str(t.tested_by, 200);
+    if (!tested_by) throw new HttpError(400, `${where} has a test with no tester name.`);
+    return { tested_on: t.tested_on, result: t.result, tested_by, notes: str(t.notes, 2000), next_due: isDate(t.next_due) ? t.next_due : null };
+  });
+  return { name, asset_no: str(it.asset_no, 100), kind: KINDS.includes(it.kind) ? it.kind : KINDS[0], location: str(it.location, 200),
+    environment, interval_months: Number.isInteger(interval) && interval > 0 && interval <= 120 ? interval : TESTTAG_ENV[environment] ?? null,
+    next_due: isDate(it.next_due) ? it.next_due : null, notes: str(it.notes, 2000), tests };
 }
 
 // A training record's live state, taking expiry and module changes into account.
@@ -321,6 +344,90 @@ export async function custom(parts, request, env, user, url) {
     await audit(db, user, 'pdf-export', entity, ids.length === 1 ? ids[0] : null,
       `${String(d.label || '').slice(0, 200)}${ids.length > 1 ? ` (${ids.length} records: ${ids.join(', ')})` : ''}`);
     return json({ ok: true, at: nowIso() }, 201);
+  }
+
+  // ---- Test and tag import ------------------------------------------------
+  // Items from a contractor's report, already read and matched to columns in the browser (public/js/tagimport.js).
+  // The browser sends up to 100 items per request. Matching to existing items is redone here so a stale preview
+  // cannot create duplicates. JSON is passed as one parameter (json_each) because D1 allows 100 bound
+  // parameters per statement and a limited number of statements per request.
+  if (a === 'testtag' && b === 'import' && m === 'POST') {
+    need(isManager(user));
+    const d = await body();
+    const file = String(d.file || 'report').replace(/[\r\n]/g, ' ').slice(0, 120);
+    const items = (Array.isArray(d.items) ? d.items : []).map((it, i) => cleanImportItem(it, i, today()));
+    need(items.length && items.length <= 100, 400, 'Send between 1 and 100 items at a time.');
+    const existing = await all(db, `SELECT * FROM testtag_items`);
+    const byKey = new Map();
+    for (const e of existing) { const k = itemKey(e); if (!byKey.has(k)) byKey.set(k, e); }
+    // Merge items in this request that turn out to be the same item.
+    const merged = new Map();
+    for (const it of items) {
+      const k = itemKey(it);
+      if (merged.has(k)) merged.get(k).tests.push(...it.tests); else merged.set(k, { ...it, key: k, match: byKey.get(k) || null });
+    }
+    const matchedIds = [...merged.values()].filter((it) => it.match).map((it) => it.match.id);
+    const had = new Set((matchedIds.length ? await all(db, `SELECT item_id, tested_on FROM testtag_tests WHERE item_id IN (SELECT value FROM json_each(?))`, JSON.stringify(matchedIds)) : [])
+      .map((t) => `${t.item_id}|${t.tested_on}`));
+
+    const now = nowIso();
+    const summary = (it, prev) => {
+      const tests = it.tests.slice().sort((x, y) => x.tested_on.localeCompare(y.tested_on));
+      const latest = tests[tests.length - 1];
+      if (!latest || (prev?.last_tested && latest.tested_on <= prev.last_tested)) return null;
+      const interval = prev?.interval_months || it.interval_months;
+      return { last_tested: latest.tested_on, last_result: latest.result, tested_by: latest.tested_by,
+        next_due: latest.next_due || (interval ? addMonths(latest.tested_on, interval) : null),
+        status: latest.result === 'Fail' ? 'Failed - removed from service' : prev?.status === 'Disposed' ? 'Disposed' : 'In service' };
+    };
+    // 1. New items, with their latest test already filled in.
+    const fresh = [...merged.values()].filter((it) => !it.match).map((it) => {
+      const s = summary(it, null) || { last_tested: null, last_result: null, tested_by: null, next_due: it.next_due, status: 'In service' };
+      return { name: it.name, kind: it.kind, asset_no: it.asset_no, location: it.location, environment: it.environment, interval_months: it.interval_months, notes: it.notes, ...s, k: it.key };
+    });
+    if (fresh.length) {
+      const cols = ['name', 'kind', 'asset_no', 'location', 'environment', 'interval_months', 'notes', 'last_tested', 'last_result', 'tested_by', 'next_due', 'status'];
+      const made = await all(db, `INSERT INTO testtag_items (${cols.join(', ')}, created_at, created_by, updated_at)
+        SELECT ${cols.map((c) => `json_extract(value, '$.${c}')`).join(', ')}, ?, ?, ? FROM json_each(?) RETURNING id, name, asset_no, location`, now, user.id, now, JSON.stringify(fresh));
+      for (const row of made) { const it = merged.get(itemKey(row)); if (it) it.newId = row.id; }
+    }
+    // 2. Tests, updates to existing items and the activity log, in one transaction.
+    const tests = [], updates = [], logs = [];
+    let skipped = 0, updated = 0;
+    for (const it of merged.values()) {
+      const id = it.match ? it.match.id : it.newId;
+      if (!id) continue;
+      const seen = new Set();
+      const add = it.tests.filter((t) => {
+        const k = `${id}|${t.tested_on}`;
+        if (had.has(k) || seen.has(k)) { skipped++; return false; }
+        seen.add(k); return true;
+      });
+      for (const t of add) tests.push({ item_id: id, tested_on: t.tested_on, result: t.result, tested_by: t.tested_by, notes: t.notes });
+      if (it.match) {
+        if (!add.length) continue;
+        updated++;
+        const s = summary({ ...it, tests: add }, it.match);
+        updates.push({ id, ...(s || {}), has: s ? 1 : 0, location: it.match.location ? null : it.location });
+        logs.push({ id, d: `Imported from ${file}: ${add.length} test${add.length === 1 ? '' : 's'} added` });
+      } else logs.push({ id, d: `Imported from ${file} with ${add.length} test${add.length === 1 ? '' : 's'}` });
+    }
+    const j = (k) => `json_extract(value, '$.${k}')`;
+    const stmts = [];
+    if (tests.length) stmts.push(db.prepare(`INSERT INTO testtag_tests (item_id, tested_on, result, tested_by, notes, created_at, created_by, updated_at)
+      SELECT ${['item_id', 'tested_on', 'result', 'tested_by', 'notes'].map(j).join(', ')}, ?, ?, ? FROM json_each(?)`).bind(now, user.id, now, JSON.stringify(tests)));
+    const keep = (c) => `${c} = CASE WHEN u.has THEN u.${c} ELSE testtag_items.${c} END`;
+    if (updates.length) stmts.push(db.prepare(`UPDATE testtag_items SET ${['last_tested', 'last_result', 'tested_by', 'next_due', 'status'].map(keep).join(', ')},
+        location = COALESCE(testtag_items.location, u.location), updated_at = ?
+      FROM (SELECT ${['id', 'has', 'last_tested', 'last_result', 'tested_by', 'next_due', 'status', 'location'].map((k) => `${j(k)} AS ${k}`).join(', ')} FROM json_each(?)) AS u
+      WHERE testtag_items.id = u.id`).bind(now, JSON.stringify(updates)));
+    if (logs.length) stmts.push(db.prepare(`INSERT INTO audit_log (user_id, action, entity, entity_id, detail, at) SELECT ?, 'import', 'testtag_items', ${j('id')}, ${j('d')}, ? FROM json_each(?)`)
+      .bind(user.id, now, JSON.stringify(logs)));
+    const result = { created: fresh.length, updated, unchanged: [...merged.values()].filter((it) => it.match).length - updated, tests_added: tests.length, tests_skipped: skipped };
+    stmts.push(db.prepare(`INSERT INTO audit_log (user_id, action, entity, entity_id, detail, at) VALUES (?, 'import', 'testtag_import', NULL, ?, ?)`)
+      .bind(user.id, `${file}${d.part ? ` (part ${String(d.part).slice(0, 20)})` : ''}: ${result.created} new items, ${result.updated} existing items updated, ${result.tests_added} tests added, ${result.tests_skipped} tests already recorded`, now));
+    await db.batch(stmts);
+    return json(result);
   }
 
   // ---- Audit log ----------------------------------------------------------
