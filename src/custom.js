@@ -1,5 +1,5 @@
 // Endpoints that need more than simple create/read/update/delete.
-import { json, isManager, isAdmin, need, nowIso, today, addMonths, audit, decodeRow } from './api.js';
+import { json, isManager, isAdmin, need, nowIso, today, addMonths, audit, decodeRow, leaveOn, LEAVE_OFF } from './api.js';
 import { HttpError } from './auth.js';
 import { ROLES, TESTTAG_ENV } from '../public/js/schema.js';
 import { itemKey, KINDS } from '../public/js/tagimport.js';
@@ -59,7 +59,7 @@ export async function custom(parts, request, env, user, url) {
   const body = async () => { try { return await request.json(); } catch { return {}; } };
 
   // ---- Me and users -------------------------------------------------------
-  if (a === 'me' && m === 'GET') return json({ ...publicUser(user, user), today: today(), dev: !env.ACCESS_AUD });
+  if (a === 'me' && m === 'GET') return json({ ...publicUser(user, user), today: today(), dev: !env.ACCESS_AUD, features: { leave: leaveOn(env) } });
   if (a === 'me' && m === 'PUT') {
     const d = await body();
     await db.prepare(`UPDATE users SET name=?, phone=?, emergency_name=?, emergency_phone=? WHERE id=?`)
@@ -307,6 +307,7 @@ export async function custom(parts, request, env, user, url) {
 
   // ---- Leave calendar (everyone can see who is away, not why) ------------
   if (a === 'leave-calendar' && m === 'GET') {
+    need(leaveOn(env), 404, LEAVE_OFF);
     const rows = await all(db, `SELECT id, user_id, type, start_date, end_date, status FROM leave WHERE status != 'Declined' AND end_date >= date(?, '-2 months') ORDER BY start_date`, today());
     return json(rows.map((r) => (isManager(user) || r.user_id === user.id ? r : { ...r, type: null })));
   }
@@ -467,7 +468,7 @@ export async function custom(parts, request, env, user, url) {
     out.machinesDown = await all(db, `SELECT id, name, status FROM machines WHERE status != 'Operational'`);
     if (mgr) {
       out.pendingUniforms = await all(db, `SELECT id, user_id, total, created_at FROM uniform_orders WHERE status='Pending'`);
-      out.pendingLeave = await all(db, `SELECT id, user_id, start_date, end_date, type FROM leave WHERE status='Pending'`);
+      out.pendingLeave = !leaveOn(env) ? [] : await all(db, `SELECT id, user_id, start_date, end_date, type FROM leave WHERE status='Pending'`);
       out.openIncidents = await all(db, `SELECT id, title, occurred_at, status, notifiable, regulator_notified_at FROM incidents WHERE status != 'Closed' ORDER BY occurred_at DESC`);
       out.policyReview = await all(db, `SELECT id, title, review_date FROM policies WHERE active=1 AND review_date IS NOT NULL AND review_date <= ?`, soon2);
       // Only the latest record per machine or person counts, so an old "next due" date does not linger.
@@ -482,7 +483,7 @@ export async function custom(parts, request, env, user, url) {
     }
     const lastInjury = await one(db, `SELECT MAX(occurred_at) d FROM incidents WHERE type IN ('Injury','Illness')`);
     out.lastInjury = lastInjury?.d || null;
-    out.awayToday = await all(db, `SELECT user_id FROM leave WHERE status='Approved' AND start_date <= ? AND end_date >= ?`, day, day);
+    out.awayToday = !leaveOn(env) ? [] : await all(db, `SELECT user_id FROM leave WHERE status='Approved' AND start_date <= ? AND end_date >= ?`, day, day);
     return json(out);
   }
   return null;

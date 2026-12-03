@@ -7,6 +7,10 @@ const DRAFT = '**Draft. Check this with an employment adviser, delete this line,
 
 export const HANDBOOK_CATEGORY = 'Employee handbook';
 
+// Section 04 wording changed on 2026-12-03 when leave moved to Xero. Kept here so the live copy can be updated.
+export const LEAVE_REQUEST_OLD = 'Ask your line manager through the intranet leave request at least 2 weeks ahead.';
+export const LEAVE_REQUEST_NEW = 'Request it in Xero at least 2 weeks ahead, and your line manager will approve it there.';
+
 export const HANDBOOK_SECTIONS = [
   {
     title: 'Employee handbook 01: Welcome to Print City',
@@ -76,7 +80,7 @@ Your leave comes from the NES, the Award and, for long service leave, the SA Lon
 
 ## How it works here
 
-**Asking for annual leave.** Ask your line manager through the intranet leave request at least 2 weeks ahead. We won't refuse a request unreasonably.
+**Asking for annual leave.** Request it in Xero at least 2 weeks ahead, and your line manager will approve it there. We won't refuse a request unreasonably.
 
 **Christmas shutdown.** Print City usually closes for about 2 weeks over Christmas, from the last Friday before Christmas until the first Monday after New Year. We will confirm the dates in writing at least 4 weeks ahead. Days that aren't public holidays are taken as annual leave. If you don't have enough leave saved, talk to your line manager early about your options.
 

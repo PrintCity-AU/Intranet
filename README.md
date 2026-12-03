@@ -25,7 +25,7 @@ Staff can install it on a phone from the browser ("Add to Home Screen").
 | PDF records | Every safety record (hazards, incidents, toolbox talks, training sign-offs, pre-starts, inspections, risk assessments and the rest) has a **Download PDF** button, for SafeWork SA, insurers or auditors. Managers can also download a whole register for a date range. Each PDF has the record ID, who entered and changed it, photos, attached PDFs, and page numbers. Every download is written to the activity log. |
 | Toolbox talks | Minutes and attendance, with each person confirming they attended. |
 | Policies | Policy library with "read and acknowledged" records per version. |
-| Team | Staff directory, org chart, leave calendar and requests, uniform ordering with manager approval, noticeboard, handbook pages. |
+| Team | Staff directory, org chart, leave calendar and requests (switched off while leave is booked in Xero, see below), uniform ordering with manager approval, noticeboard, handbook pages. |
 | Dashboard | Open hazards, overdue actions, sign-offs waiting, test and tag due, licences expiring, and each person's own to-do list. |
 
 Roles: **staff** (use everything), **manager** (also approves uniforms and leave, signs off training, manages the registers), **admin** (also manages people and roles).
@@ -72,6 +72,8 @@ In the Pages project, **Settings**, **Variables and Secrets**, add for **Product
 | `ACCESS_TEAM_DOMAIN` | `yourteam.cloudflareaccess.com` |
 | `ACCESS_AUD` | the AUD tag from step 4 |
 | `ADMIN_EMAILS` | your work email (comma-separated for more than one) |
+
+Optional: `LEAVE_CALENDAR` = `on` switches the leave calendar and leave requests back on. Without it they are hidden from the menu and dashboard, and the server refuses leave requests, because leave is booked in Xero for now. Leave records already entered are kept either way, and the full backup still includes them.
 
 Do **not** add `DEV_USER_EMAIL`. That is for testing on a developer's computer only.
 

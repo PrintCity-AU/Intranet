@@ -6,14 +6,15 @@ import { trainingHome, trainingModule, trainingModules } from './views/training.
 import * as safety from './views/safety.js';
 import * as people from './views/people.js';
 
-// [route, label]. "mgr" items only show for managers and admins.
+// [route, label, need]. "mgr" items only show for managers and admins, "admin" only for admins,
+// and "leave" only while the leave calendar is switched on (see LEAVE_CALENDAR in the README).
 const NAV = [
   ['Home', [['home', 'Dashboard'], ['notices', 'Noticeboard']]],
   ['Safety', [['machines', 'Machinery'], ['training', 'Training'], ['hazards', 'Hazards and near misses'], ['incidents', 'Incidents'],
     ['concerns', 'Confidential concerns'], ['actions', 'Corrective actions'], ['risks', 'Risk assessments'], ['prestarts', 'Pre-start checks'],
     ['service', 'Machine service log', 'mgr'], ['testtag', 'Test and tag'], ['chemicals', 'Chemicals and SDS'], ['noise', 'Noise and hearing'],
     ['emergency', 'Emergency'], ['toolbox', 'Toolbox talks'], ['policies', 'Policies'], ['licences', 'Licences and tickets']]],
-  ['Team', [['directory', 'Staff directory'], ['org', 'Org chart'], ['leave', 'Leave calendar'], ['uniforms', 'Uniforms'], ['handbook', 'Handbook']]],
+  ['Team', [['directory', 'Staff directory'], ['org', 'Org chart'], ['leave', 'Leave calendar', 'leave'], ['uniforms', 'Uniforms'], ['handbook', 'Handbook']]],
   ['Admin', [['users', 'Manage people', 'admin']]],
 ];
 
@@ -27,13 +28,19 @@ function routes() {
   const registers = { 'training-modules': trainingModules, hazards: safety.hazards, incidents: safety.incidents, actions: safety.actions, licences: safety.licences, testtag: safety.testtag,
     chemicals: safety.chemicals, toolbox: safety.toolbox, risks: safety.riskAssessments, service: safety.serviceLog, drills: safety.drills,
     noise: safety.noise, hearing: safety.hearing, concerns: safety.concerns, policies: safety.policies, handbook: safety.handbook, notices: safety.notices, leave: people.leave, 'uniform-items': people.uniformItems };
+  if (!state.me.features?.leave) {
+    // Old bookmarks to the leave calendar land on a short note instead of "Page not found".
+    delete registers.leave;
+    const off = (el) => { el.innerHTML = '<div class="page-head"><h1>Leave</h1></div><p class="intro">Leave is booked in Xero. Ask your line manager if you need help with a request.</p>'; };
+    list.push(['leave', off], ['leave/:id', off]);
+  }
   for (const [path, fn] of Object.entries(registers)) list.push([path, reg(fn)], [`${path}/:id`, reg(fn)]);
   return list;
 }
 
 function drawNav() {
   $('#nav').innerHTML = NAV.map(([group, items]) => {
-    const shown = items.filter(([, , need]) => !need || (need === 'admin' ? isAdmin() : isManager()));
+    const shown = items.filter(([, , need]) => !need || (need === 'leave' ? state.me.features?.leave : need === 'admin' ? isAdmin() : isManager()));
     return shown.length ? `<h3>${group}</h3>${shown.map(([r, label]) => `<a href="#/${r}" data-route="${r}">${esc(label)}</a>`).join('')}` : '';
   }).join('');
   $('#me').innerHTML = `<a href="#/profile">${esc(state.me.name)}</a>`;
