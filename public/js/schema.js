@@ -260,7 +260,7 @@ export const RESOURCES = {
     ],
   },
   policies: {
-    label: 'Policy', plural: 'Policies', create: 'manager', update: 'manager', del: 'admin', order: 'category, title',
+    label: 'Policy', plural: 'Policies', create: 'manager', update: 'manager', del: 'admin', order: 'category, title', hideInactive: true,
     fields: [
       f('title', 'Title', 'text', { req: true }),
       f('category', 'Category', 'text', { def: 'Health and safety' }),

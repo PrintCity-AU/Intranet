@@ -2,6 +2,7 @@
 // so there is no SQL to run by hand in the Cloudflare dashboard.
 import { RESOURCES } from '../public/js/schema.js';
 import { SEED_MACHINES } from './seed-machines.js';
+import { HANDBOOK_SECTIONS, HANDBOOK_CATEGORY } from './handbook.js';
 
 const INT_TYPES = ['bool', 'user', 'machine'];
 const colType = (t) => (INT_TYPES.includes(t) ? 'INTEGER' : t === 'number' ? 'NUMERIC' : 'TEXT');
@@ -198,6 +199,11 @@ const FIXES = {
       ['Asbestos register', 'Safety', ASBESTOS_PAGE, '$now', 'Asbestos register']],
   ],
   'machine-safety-drafts-2026-12': machineSeedSteps(),
+  // Employee handbook sections as inactive policies that need acknowledgement. Skips any title that exists.
+  'employee-handbook-2026-12': HANDBOOK_SECTIONS.map((h) => [
+    `INSERT INTO policies (title, category, content, version, requires_ack, active, created_at) SELECT ?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM policies WHERE title=?)`,
+    [h.title, HANDBOOK_CATEGORY, h.content, 1, 1, 0, '$now', h.title],
+  ]),
 };
 
 async function ensureResourceTables(db) {
