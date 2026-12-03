@@ -32,6 +32,15 @@ export function riskRating(l, c) {
   return { score: s, label: 'Low', cls: 'ok' };
 }
 
+// How far a machine page can be trusted. Anything except the last option shows a draft warning on the machine page.
+export const MACHINE_CONTENT_SOURCES = [
+  'Generic draft, not from manufacturer manual',
+  'Draft, partly from manufacturer manual',
+  'Draft, mostly from manufacturer manual',
+  'Reviewed and approved',
+];
+export const isDraftMachine = (m) => !!m.content_source && m.content_source !== 'Reviewed and approved';
+
 export const TESTTAG_ENV = {
   'Workshop / production floor (6 months)': 6,
   'Office / low risk (5 years)': 60,
@@ -59,6 +68,7 @@ export const RESOURCES = {
       f('status', 'Status', 'select', { options: ['Operational', 'Restricted use', 'Out of service'], def: 'Operational' }),
       f('risk_level', 'Risk level', 'select', { options: ['Low', 'Medium', 'High'] }),
       f('authorised_only', 'Trained and signed-off operators only', 'bool', { def: 1 }),
+      f('content_source', 'Content source (change to "Reviewed and approved" once a competent person has checked this page against the machine)', 'select', { options: MACHINE_CONTENT_SOURCES }),
       f('photo', 'Photo', 'file'),
       f('description', 'What it does', 'textarea'),
       f('hazards', 'Key hazards (one per line)', 'list'),
@@ -70,6 +80,7 @@ export const RESOURCES = {
       f('maintenance', 'Cleaning and maintenance', 'markdown'),
       f('prestart_items', 'Pre-start checklist items (one per line)', 'list'),
       f('documents', 'Documents (manuals, risk assessments, SOP PDFs)', 'files'),
+      f('source_notes', 'Where this content came from, and who checked it', 'markdown'),
     ],
   },
   training_modules: {

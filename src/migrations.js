@@ -1,6 +1,7 @@
 // Database setup. The app creates and upgrades its own tables on first request,
 // so there is no SQL to run by hand in the Cloudflare dashboard.
 import { RESOURCES } from '../public/js/schema.js';
+import { SEED_MACHINES } from './seed-machines.js';
 
 const INT_TYPES = ['bool', 'user', 'machine'];
 const colType = (t) => (INT_TYPES.includes(t) ? 'INTEGER' : t === 'number' ? 'NUMERIC' : 'TEXT');
@@ -160,6 +161,22 @@ const ASBESTOS_PAGE = `If our building was built before 31 December 2003, the la
 **Building built in:** [year]
 **Register attached:** [yes / no / not needed]`;
 
+// Draft machine pages and induction modules. Skips any machine or module whose name already exists, so nothing
+// a manager has entered is overwritten. Modules start inactive: staff cannot take them until a manager has
+// reviewed the content and ticked "Active".
+const MACHINE_COLS = ['name', 'make_model', 'serial_no', 'category', 'status', 'risk_level', 'authorised_only', 'content_source',
+  'description', 'source_notes', 'hazards', 'ppe', 'sop', 'safe_work', 'shutdown', 'emergency', 'prestart_items'];
+const MODULE_COLS = ['title', 'summary', 'content', 'quiz', 'practical_items'];
+const val = (v) => (Array.isArray(v) ? JSON.stringify(v) : v ?? null);
+const machineSeedSteps = () => SEED_MACHINES.flatMap((m) => [
+  [`INSERT INTO machines (${MACHINE_COLS.join(', ')}, created_at) SELECT ${MACHINE_COLS.map(() => '?').join(',')},? WHERE NOT EXISTS (SELECT 1 FROM machines WHERE name=?)`,
+    [...MACHINE_COLS.map((k) => val(m[k])), '$now', m.name]],
+  [`INSERT INTO training_modules (${MODULE_COLS.join(', ')}, machine_id, pass_mark, version, active, created_at)
+      SELECT ${MODULE_COLS.map(() => '?').join(',')}, (SELECT id FROM machines WHERE name=? ORDER BY id LIMIT 1), 100, 1, 0, ?
+      WHERE NOT EXISTS (SELECT 1 FROM training_modules WHERE title=?)`,
+    [...MODULE_COLS.map((k) => val(m.module[k])), m.name, '$now', m.module.title]],
+]);
+
 // One-off data fixes for databases that were seeded by an earlier version. Each runs once.
 const FIXES = {
   'safework-numbers-2026-12': [
@@ -180,6 +197,7 @@ const FIXES = {
     [`INSERT INTO pages (title, category, content, created_at) SELECT ?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM pages WHERE title=?)`,
       ['Asbestos register', 'Safety', ASBESTOS_PAGE, '$now', 'Asbestos register']],
   ],
+  'machine-safety-drafts-2026-12': machineSeedSteps(),
 };
 
 async function ensureResourceTables(db) {

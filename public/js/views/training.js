@@ -161,5 +161,5 @@ export async function trainingModule(el, { id }) {
 export const trainingModules = (el, params) => register(el, 'training_modules', {
   route: 'training-modules', title: 'Training modules', newLabel: 'Add training module',
   intro: 'Write the training, add quiz questions, and list the practical checks a supervisor must see before signing someone off. <a href="#/training">Back to training</a>',
-  row: (m) => ({ title: m.title, sub: esc(machineName(m.machine_id) || 'General training') + ` · ${(m.quiz || []).length} questions · v${m.version || 1}`, right: m.active ? '' : badge('Retired', 'mid') }),
+  row: (m) => ({ title: m.title, sub: esc(machineName(m.machine_id) || 'General training') + ` · ${(m.quiz || []).length} questions · v${m.version || 1}`, right: m.active ? '' : badge('Not active', 'mid') }),
 }, params);

@@ -1,5 +1,5 @@
 import qrcode from '../../vendor/qrcode.js';
-import { RESOURCES } from '../schema.js';
+import { RESOURCES, isDraftMachine } from '../schema.js';
 import { $, $$, api, esc, state, isManager, isAdmin, md, modal, toast, run, editRecord, confirmDelete, ppeBadges, fileLinks, statusBadge,
   badge, fmtDate, fmtDateTime, userName, dueBadge, riskBadge } from '../ui.js';
 
@@ -26,7 +26,7 @@ export async function machinesList(el) {
     $('[data-grid]', el).innerHTML = rows.length ? rows.map((m) => `<a class="card machine" href="#/machines/${m.id}">
         ${m.photo ? `<img src="/api/files/${m.photo.id}" alt="" loading="lazy">` : '<div class="noimg">No photo</div>'}
         <div class="pad"><strong>${esc(m.name)}</strong><div class="muted">${esc([m.category, m.location].filter(Boolean).join(' · '))}</div>
-        <div>${statusBadge(m.status || 'Operational')}</div></div></a>`).join('')
+        <div>${statusBadge(m.status || 'Operational')}${isDraftMachine(m) ? ' ' + badge('Draft', 'mid') : ''}</div></div></a>`).join('')
       : `<p class="empty">${state.machines.length ? 'No machines match.' : 'No machines added yet.'}</p>`;
   };
   $('[data-search]', el).addEventListener('input', (e) => { q = e.target.value.trim().toLowerCase(); draw(); });
@@ -61,6 +61,7 @@ export async function machineDetail(el, { id }) {
       <div><h1>${esc(m.name)}</h1><p class="muted">${esc([m.make_model, m.category, m.location, m.asset_no && 'Asset ' + m.asset_no].filter(Boolean).join(' · '))}</p>
       <p>${statusBadge(status)} ${m.risk_level ? badge(m.risk_level + ' risk', { Low: 'ok', Medium: 'warn', High: 'bad' }[m.risk_level]) : ''}</p></div></div>
     ${authBox}
+    ${isDraftMachine(m) ? `<div class="alert warn"><strong>Draft content.</strong> Source: ${esc(m.content_source.replace(/^Draft, /, '').replace(/^Generic draft, /, 'generic, '))}. These procedures have not yet been checked against this machine by a competent person. Follow your supervisor's instructions and the machine's own manual and labels. Lines marked [M] come from the manufacturer's manual; lines marked [G] are generic.</div>` : ''}
     <div class="actions-bar">
       ${(m.prestart_items || []).length ? '<button class="primary big" data-prestart>Pre-start check</button>' : ''}
       <a class="button big warnbtn" href="#/hazards/new?machine=${m.id}">Report a hazard</a>
@@ -75,7 +76,8 @@ export async function machineDetail(el, { id }) {
     ${section('Emergency stop and isolation', md(m.emergency))}
     ${section('Cleaning and maintenance', md(m.maintenance))}
     ${section('Documents', fileLinks(m.documents))}
-    ${section('Training and sign-off', active.length ? active.map((mod) => { const r = mine(mod); return `<a class="item" href="#/training/${mod.id}"><div><strong>${esc(mod.title)}</strong><div class="muted">${esc(mod.summary || '')}</div></div><div class="right">${statusBadge(r ? r.state : 'Not started')}</div></a>`; }).join('') : (isManager() ? '<p class="muted">No training module for this machine yet. <a href="#/training-modules">Add one</a>.</p>' : ''), true)}
+    ${section('Where this content came from', md(m.source_notes))}
+    ${section('Training and sign-off', active.length ? active.map((mod) => { const r = mine(mod); return `<a class="item" href="#/training/${mod.id}"><div><strong>${esc(mod.title)}</strong><div class="muted">${esc(mod.summary || '')}</div></div><div class="right">${statusBadge(r ? r.state : 'Not started')}</div></a>`; }).join('') : (isManager() ? (modules.length ? modules.map((mod) => `<p class="muted"><strong>${esc(mod.title)}</strong> is ready but not active, so staff cannot take it yet. Review it in <a href="#/training-modules">Training modules</a> and tick "Active" when it is right.</p>`).join('') : '<p class="muted">No training module for this machine yet. <a href="#/training-modules">Add one</a>.</p>') : ''), true)}
     ${section(`Open hazards (${openHaz.length})`, openHaz.map((h) => `<a class="item" href="#/hazards/${h.id}"><div><strong>${esc(h.title)}</strong><div class="muted">${fmtDateTime(h.created_at)}</div></div><div class="right">${riskBadge(h)} ${statusBadge(h.status)}</div></a>`).join(''), true)}
     ${section('Recent pre-start checks', prestarts.slice(0, 10).map((p) => `<div class="item"><div><strong>${esc(userName(p.user_id))}</strong><div class="muted">${fmtDateTime(p.created_at)}${p.notes ? ' · ' + esc(p.notes) : ''}</div></div><div class="right">${p.all_ok ? badge('All OK', 'ok') : badge('Fault found', 'bad')}</div></div>`).join(''))}
     ${section('Service and inspection history', services.slice(0, 10).map((s, i) => `<a class="item" href="#/service/${s.id}"><div><strong>${fmtDate(s.done_on)}: ${esc(s.kind)}</strong><div class="muted">${esc(s.done_by)}${s.details ? ' · ' + esc(s.details) : ''}</div></div><div class="right">${i === 0 && s.next_due ? dueBadge(s.next_due, 30) : ''}</div></a>`).join('')
