@@ -164,6 +164,19 @@ ok((await call(MGR, 'GET', 'prestarts?from=2000-01-01&to=2000-01-31')).data.leng
 const chem = await call(MGR, 'POST', 'r/chemicals', { name: `Press wash ${run}`, un_number: '1263', shipping_name: 'Paint related material (flammable)', dg_class: '3', packing_group: 'III', erg_guide: '128', hazardous: 1 });
 ok(chem.status === 201 && chem.data.un_number === '1263' && chem.data.erg_guide === '128' && chem.data.packing_group === 'III', 'chemical saves UN number, class, packing group and guide');
 ok((await call(STAFF, 'POST', 'r/chemicals', { name: 'Nope' })).status === 403, 'staff cannot add chemicals');
+{
+  const fake = { id: 'f-' + run, name: 'sds.pdf' };
+  const noFile = (await call(MGR, 'POST', 'r/chemicals', { name: `No SDS ${run}` })).data;
+  const noDate = (await call(MGR, 'POST', 'r/chemicals', { name: `SDS no date ${run}`, sds: fake })).data;
+  const current = (await call(MGR, 'POST', 'r/chemicals', { name: `SDS current ${run}`, sds: fake, sds_date: '2025-06-01' })).data;
+  const old = (await call(MGR, 'POST', 'r/chemicals', { name: `SDS old ${run}`, sds: fake, sds_date: '2019-01-01' })).data;
+  const sds = (await call(MGR, 'GET', 'dashboard')).data.sdsOld;
+  const find = (c) => sds.find((x) => x.id === c.id);
+  ok(find(noFile) && !find(noFile).has_sds, 'dashboard flags a chemical with no SDS file as missing');
+  ok(find(noDate) && find(noDate).has_sds, 'an uploaded SDS with no issue date is flagged for its date, not as missing');
+  ok(!find(current), 'an uploaded, dated, current SDS is not flagged');
+  ok(find(old) && find(old).has_sds, 'an SDS over 5 years old is flagged');
+}
 const un = await (await fetch(`${BASE}/data/un-numbers.json`)).json();
 ok(un.un['1263'].names.some((n) => n.g === '128') && un.guides['128'].title.includes('Flammable Liquids'), 'UN 1263 (paint) points to guide 128, flammable liquids');
 ok(un.un['1017'].tih && un.un['1017'].names[0].n === 'Chlorine', 'UN 1017 chlorine is flagged toxic by inhalation');

@@ -76,7 +76,7 @@ export async function chemicals(el, params) {
     intro: 'Every chemical on site with its safety data sheet (SDS). Read the SDS before you use a product for the first time. An SDS has to be replaced once it is 5 years old. Use <strong>Look up a UN number</strong> to see the emergency response for a dangerous good.',
     row: (r) => { const age = r.sds_date ? -daysUntil(r.sds_date) / 365 : null;
       return { title: r.name, sub: esc([r.un_number ? `UN ${r.un_number}` : '', r.dg_class ? `Class ${r.dg_class}` : '', r.used_for, r.location].filter(Boolean).join(' · ')),
-        right: `${r.hazardous ? badge('Hazardous', 'warn') : ''} ${!r.sds ? badge('No SDS', 'bad') : age !== null && age >= 5 ? badge('SDS out of date', 'bad') : ''}` }; },
+        right: `${r.hazardous ? badge('Hazardous', 'warn') : ''} ${!r.sds ? badge('No SDS', 'bad') : age === null ? badge('No SDS date', 'warn') : age >= 5 ? badge('SDS out of date', 'bad') : ''}` }; },
     before: (r) => (r.sds ? `<p><a class="button primary" href="/api/files/${r.sds.id}" target="_blank">Open safety data sheet</a></p>` : '<div class="alert bad">No safety data sheet has been uploaded for this product.</div>'),
     extra: async (box, rec) => {
       if (!rec.un_number) return;

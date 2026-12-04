@@ -2,6 +2,10 @@ import { $, api, esc, state, isManager, md, statusBadge, badge, fmtDate, userNam
 
 const panel = (title, count, html, { href, cls = '' } = {}) => `<section class="card panel ${cls}"><header><h2>${esc(title)}${count ? ` <span class="count">${count}</span>` : ''}</h2>${href ? `<a href="${href}">View all</a>` : ''}</header>${html}</section>`;
 const item = (href, title, sub, right) => `<a class="item" href="${href}"><div><strong>${esc(title)}</strong>${sub ? `<div class="muted">${sub}</div>` : ''}</div><div class="right">${right || ''}</div></a>`;
+// What is wrong with a chemical's SDS: no file, a file with no issue date, or an issue date 5 years old (or within 2 months of it).
+const sdsItem = (c) => item(`#/chemicals/${c.id}`, c.name,
+  !c.has_sds ? 'No SDS file uploaded' : c.sds_date ? 'SDS dated ' + fmtDate(c.sds_date) : 'SDS uploaded, but the SDS issue date is blank',
+  !c.has_sds ? badge('Missing', 'bad') : c.sds_date ? badge('Over or nearly 5 years old', 'bad') : badge('Add issue date', 'warn'));
 const none = (text) => `<p class="empty ok-empty">✓ ${esc(text)}</p>`;
 
 export async function dashboard(el) {
@@ -58,7 +62,7 @@ export async function dashboard(el) {
       [...d.pendingUniforms.map((o) => item('#/uniforms', `Uniform order: ${userName(o.user_id)}`, fmtDate(o.created_at), badge('Pending', 'warn'))),
         ...d.pendingLeave.map((l) => item(`#/leave/${l.id}`, `Leave: ${userName(l.user_id)}`, `${fmtDate(l.start_date)} to ${fmtDate(l.end_date)}`, badge('Pending', 'warn')))].join('')) : ''}
 
-    ${mgr && d.sdsOld.length ? panel('Safety data sheets to update', d.sdsOld.length, d.sdsOld.map((c) => item(`#/chemicals/${c.id}`, c.name, c.sds_date ? 'SDS dated ' + fmtDate(c.sds_date) : 'No SDS date recorded', badge(c.sds_date ? 'Over or nearly 5 years old' : 'Missing', 'bad'))).join(''), { href: '#/chemicals' }) : ''}
+    ${mgr && d.sdsOld.length ? panel('Safety data sheets to check', d.sdsOld.length, d.sdsOld.map(sdsItem).join(''), { href: '#/chemicals' }) : ''}
 
     ${mgr && d.openConcerns.length ? panel('Confidential concerns', d.openConcerns.length, d.openConcerns.map((c) => item(`#/concerns/${c.id}`, c.kind, fmtDate(c.created_at), statusBadge(c.status))).join(''), { href: '#/concerns' }) : ''}
 
