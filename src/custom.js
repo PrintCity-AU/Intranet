@@ -464,7 +464,11 @@ export async function custom(parts, request, env, user, url) {
     const acks = await all(db, `SELECT policy_id, version FROM policy_acks WHERE user_id=?`, user.id);
     out.policiesToRead = (await all(db, `SELECT id, title, version FROM policies WHERE active=1 AND requires_ack=1`))
       .filter((p) => !acks.find((k) => k.policy_id === p.id && k.version === (p.version || 1)));
-    out.sdsOld = mgr ? await all(db, `SELECT id, name, sds_date FROM chemicals WHERE sds_date IS NULL OR sds_date <= date(?, '-5 years', '+2 months')`, day) : [];
+    // A chemical needs attention when no SDS file is attached, the SDS issue date was left blank, or the SDS is (nearly) 5 years old.
+    // The file and the date are separate fields, so check both: an uploaded SDS without a date is not "missing".
+    out.sdsOld = mgr ? (await all(db, `SELECT id, name, sds_date, (sds IS NOT NULL AND sds NOT IN ('', 'null')) AS has_sds FROM chemicals
+      WHERE sds IS NULL OR sds IN ('', 'null') OR sds_date IS NULL OR sds_date <= date(?, '-5 years', '+2 months') ORDER BY name`, day))
+      .map((c) => ({ ...c, has_sds: !!c.has_sds })) : [];
     out.machinesDown = await all(db, `SELECT id, name, status FROM machines WHERE status != 'Operational'`);
     if (mgr) {
       out.pendingUniforms = await all(db, `SELECT id, user_id, total, created_at FROM uniform_orders WHERE status='Pending'`);
