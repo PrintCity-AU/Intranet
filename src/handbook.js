@@ -250,3 +250,42 @@ If Print City ends your employment and you are over 45 with at least 2 years' se
 **Redundancy.** Businesses with fewer than 15 employees are not required by the NES to pay redundancy pay, but we will always consult with you first and look for alternatives.`,
   },
 ];
+
+// Section 15 was added on 2026-12-04, after the first 14 went live. It is seeded on its own (not in
+// HANDBOOK_SECTIONS) so it starts inactive with the draft line, and the earlier activate fix never touches it.
+export const HANDBOOK_CONFIDENTIALITY = {
+  title: 'Employee handbook 15: Confidentiality',
+  content: `${DRAFT}
+
+Customers trust us with their artwork, data and plans, often before anything is public. Keeping that private is part of the job, and it also protects Print City's own business.
+
+**What is confidential.** Anything you learn through your work that isn't already public, including:
+
+- **Customer work:** artwork, design files, proofs, plates, samples, overs and misprints, especially anything not yet released, such as a product launch, election material, exam papers or an annual report.
+- **Customer data:** names, addresses, emails and phone numbers, mailing lists, variable data, and anything else we print from or for a customer.
+- **Print City's business:** prices, quotes, margins, supplier terms, customer lists, job volumes, staff pay, and how we run our machines and systems.
+- **People's personal information:** colleagues' details, as set out in "Employee handbook 12: Privacy and your records".
+
+If you're not sure whether something is confidential, treat it as confidential and ask your line manager.
+
+**Using it properly.**
+
+- Use confidential information only to do your job. Don't discuss it outside work, including with family, friends or other print businesses.
+- Keep customer files on Print City systems. Don't copy them to a personal phone, USB drive, personal email or personal cloud storage.
+- Don't upload customer artwork, data or prices to public AI tools, file converters or design websites unless your line manager has approved that tool for work.
+- Don't photograph or film jobs, screens or the production floor, except for work purposes your line manager has approved.
+- Check before you send: the right file, to the right customer, at the right address. Most leaks are a wrong attachment or a wrong email address.
+- Visitors and contractors should not be able to see customer work they have no reason to see. Don't leave proofs or lists lying around the front counter.
+
+**Waste, overs and misprints.** Anything with customer data or unreleased artwork on it is shredded or put aside for secure destruction, never in general waste or recycling. Ask your line manager where it goes. Don't take overs or misprints home, even as scrap paper, unless your line manager says the job is not confidential.
+
+**Mistakes and leaks.** If customer information or files go to the wrong person, are lost, or you think someone has accessed them who shouldn't have, tell your line manager or Ryan straight away, even if you caused it. The sooner we know, the sooner we can limit the damage and tell the customer if we need to. Owning up quickly to an honest mistake is not a disciplinary matter. Hiding one may be.
+
+**Work you create.** Designs, templates, files and processes you create as part of your job belong to Print City (or to the customer, if that's what we've agreed with them). Don't reuse them for private work or another business.
+
+**Social media.** You must never post customer work without the customer's written permission, as set out in "Employee handbook 07: Phones, IT, email and social media".
+
+**When you leave.** On or before your last day, return or, if your line manager asks, permanently delete all Print City and customer material, including anything on a personal phone, computer or account. Your duty to keep this information confidential does not end when you leave. Taking customer lists, prices or files to use at a new job or your own business can breach the law as well as this policy.
+
+**Breaches.** Deliberately or carelessly leaking confidential information can lead to disciplinary action, up to dismissal for serious misconduct (see "Employee handbook 11: Performance and discipline").`,
+};

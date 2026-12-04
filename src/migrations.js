@@ -2,7 +2,7 @@
 // so there is no SQL to run by hand in the Cloudflare dashboard.
 import { RESOURCES } from '../public/js/schema.js';
 import { SEED_MACHINES } from './seed-machines.js';
-import { HANDBOOK_SECTIONS, HANDBOOK_CATEGORY, LEAVE_REQUEST_OLD, LEAVE_REQUEST_NEW } from './handbook.js';
+import { HANDBOOK_SECTIONS, HANDBOOK_CONFIDENTIALITY, HANDBOOK_CATEGORY, LEAVE_REQUEST_OLD, LEAVE_REQUEST_NEW } from './handbook.js';
 
 const INT_TYPES = ['bool', 'user', 'machine'];
 const colType = (t) => (INT_TYPES.includes(t) ? 'INTEGER' : t === 'number' ? 'NUMERIC' : 'TEXT');
@@ -215,6 +215,12 @@ const FIXES = {
   'handbook-leave-xero-2026-12': [
     [`UPDATE policies SET content=REPLACE(content, ?, ?), version=COALESCE(version, 1) + 1, updated_at=? WHERE title=? AND instr(content, ?) > 0`,
       [LEAVE_REQUEST_OLD, LEAVE_REQUEST_NEW, '$now', 'Employee handbook 04: Leave', LEAVE_REQUEST_OLD]],
+  ],
+  // Section 15 (confidentiality), added 2026-12-04. Starts inactive with the draft line until it has been
+  // reviewed; a manager deletes that line and ticks "Active" on Policies. Skips the title if it exists.
+  'handbook-confidentiality-2026-12': [
+    [`INSERT INTO policies (title, category, content, version, requires_ack, active, created_at) SELECT ?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM policies WHERE title=?)`,
+      [HANDBOOK_CONFIDENTIALITY.title, HANDBOOK_CATEGORY, HANDBOOK_CONFIDENTIALITY.content, 1, 1, 0, '$now', HANDBOOK_CONFIDENTIALITY.title]],
   ],
 };
 
